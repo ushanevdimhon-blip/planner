@@ -18,6 +18,7 @@ from app.modules.users.models import User, Role, Organization
 from app.modules.projects.models import Project
 from app.modules.teams.models import Team, TeamMember
 from app.modules.tasks.models import Epic, Task, Subtask
+from app.modules.sprints.models import Sprint
 from app.modules.invitations.models import Invitation
 
 # Alembic Config object
