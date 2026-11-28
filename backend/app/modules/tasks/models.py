@@ -187,6 +187,10 @@ class Task(Base):
     subtasks: Mapped[list["Subtask"]] = relationship(
         back_populates="task", cascade="all, delete-orphan"
     )
+    
+    sprint: Mapped["Sprint | None"] = relationship(
+    "Sprint", back_populates="tasks"
+    )
 
     def __repr__(self) -> str:
         return f"<Task {self.name} [{self.status.value}]>"
