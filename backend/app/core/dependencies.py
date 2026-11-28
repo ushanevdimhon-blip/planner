@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.security import verify_jwt_token, TokenExpiredError, TokenInvalidError
 from app.core.db import get_db
@@ -25,7 +26,7 @@ async def get_current_user(
         raise AuthenticationError("Invalid token")
 
     user_id = payload["sub"]
-    user = await db.get(User, int(user_id))
+    user = await db.get(User, int(user_id), options=[selectinload(User.role)])
     if user is None:
         raise AuthenticationError("User not found")
 
