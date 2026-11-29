@@ -1,3 +1,5 @@
+import logging
+
 from typing import Annotated
 
 from fastapi import Depends
@@ -10,7 +12,10 @@ from app.core.db import get_db
 from app.modules.users.models import User
 from app.core.exceptions import AuthenticationError
 
+
 security = HTTPBearer(auto_error=False)
+
+logger = logging.getLogger(__name__)
 
 async def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
@@ -21,13 +26,16 @@ async def get_current_user(
     try:
         payload = verify_jwt_token(credentials.credentials)
     except TokenExpiredError:
+        logger.info("Token expired: credentials=%s", credentials.credentials)
         raise AuthenticationError("Token expired")
     except TokenInvalidError:
+        logger.info("Token invalid: credentials=%s", credentials.credentials)
         raise AuthenticationError("Invalid token")
 
     user_id = payload["sub"]
     user = await db.get(User, int(user_id), options=[selectinload(User.role)])
     if user is None:
+        logger.warning("invalid user: sub=%s", payload["sub"])
         raise AuthenticationError("User not found")
 
     return user
