@@ -38,6 +38,7 @@ class Action(StrEnum):
     TEAM_UPDATE_MEMBERS = "team:update_members"
     TEAM_ASSIGN_ROLE = "team:assign_role"
     INVITE_MANAGE = "invite:manage"
+    INVITE_ACCEPT = "invite:accept"
     WORKSPACE_ENTER = "team:enter_workspace"
     TASK_WRITE = "task:write"
     SPRINT_MOVE_TASK = "sprint:move_task"
@@ -64,6 +65,7 @@ MATRIX: dict[Action, set[Role]] = {
     Action.TEAM_UPDATE_MEMBERS: {R.ORGANIZER, R.CURATOR},
     Action.TEAM_ASSIGN_ROLE: {R.ORGANIZER, R.CURATOR},
     Action.INVITE_MANAGE: {R.ORGANIZER},
+    Action.INVITE_ACCEPT: {R.STUDENT},
     Action.WORKSPACE_ENTER: _TEAM,
     Action.TASK_WRITE: {R.TEAMLEAD},  # большие задачи, задачи, подзадачи: создание и правка
     Action.SPRINT_MOVE_TASK: {R.ORGANIZER, R.CURATOR, R.TEAMLEAD},
@@ -78,7 +80,7 @@ MATRIX: dict[Action, set[Role]] = {
 GLOBAL_ACTIONS = {
     Action.USER_CREATE, Action.PROJECT_CREATE,
     Action.PROJECT_UPDATE, Action.TEAM_CREATE, Action.INVITE_MANAGE,
-    Action.SCHEDULE_VIEW, Action.SCHEDULE_MARK_OWN,
+    Action.INVITE_ACCEPT, Action.SCHEDULE_VIEW, Action.SCHEDULE_MARK_OWN,
 }
 
 

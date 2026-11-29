@@ -22,6 +22,7 @@ EXPECTED = {
     A.TEAM_UPDATE_MEMBERS: {R.ORGANIZER, R.CURATOR},
     A.TEAM_ASSIGN_ROLE: {R.ORGANIZER, R.CURATOR},
     A.INVITE_MANAGE: {R.ORGANIZER},
+    A.INVITE_ACCEPT: {R.STUDENT},
     A.WORKSPACE_ENTER: TEAM,
     A.TASK_WRITE: {R.TEAMLEAD},
     A.SPRINT_MOVE_TASK: {R.ORGANIZER, R.CURATOR, R.TEAMLEAD},
@@ -69,6 +70,11 @@ def test_organizer_cannot_configure_kanban_or_close_sprint():
 def test_student_cannot_manage_sprint_or_team():
     for a in (A.SPRINT_MOVE_TASK, A.SPRINT_CLOSE, A.TEAM_UPDATE_MEMBERS, A.TEAM_ASSIGN_ROLE):
         assert not can(Role.STUDENT, a)
+
+
+def test_invite_accept_is_global_and_student_only():
+    assert A.INVITE_ACCEPT in GLOBAL_ACTIONS
+    assert {r for r in Role if can(r, A.INVITE_ACCEPT)} == {R.STUDENT}
 
 
 @pytest.mark.parametrize("action", [a for a in Action if a not in GLOBAL_ACTIONS])

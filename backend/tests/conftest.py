@@ -12,7 +12,7 @@ from sqlalchemy import select, text
 from app.main import app
 from app.core.db import get_db, Base
 from app.core.dependencies import get_current_user
-from app.core.permissions import Action, require_in
+from app.core.permissions import Action, require_in, require
 from app.core.security import hash_password
 from app.modules.users.models import User, Role, Organization      # noqa: F401
 from app.modules.projects.models import Project                    # noqa: F401
@@ -171,6 +171,7 @@ async def world(db_session) -> World:
         "curator_a": make("curator_a", "Куратор"),
         "curator_b": make("curator_b", "Куратор"),
         "teamlead_a1": make("teamlead_a1", "Студент"),
+        "student_new": make("student_new", "Студент"),
         "student_a1": make("student_a1", "Студент"),
         "student_a2": make("student_a2", "Студент"),
         "student_b1": make("student_b1", "Студент"),
@@ -238,6 +239,10 @@ def _probe_router() -> APIRouter:
     @r.get("/projects/{project_id}/teams")
     async def teams(ctx=Depends(require_in(Action.TEAM_LIST, project_param="project_id"))):
         return {"role": ctx.role}
+
+    @r.get("/invite-accept")
+    async def invite_accept(user=Depends(require(Action.INVITE_ACCEPT))):
+        return {"user": user.login}
 
     return r
 

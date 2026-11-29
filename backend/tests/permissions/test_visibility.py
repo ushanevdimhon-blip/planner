@@ -12,6 +12,7 @@ EXPECTED = {
     "curator_a": ({"A"}, {"A1", "A2"}),
     "curator_b": ({"B"}, {"B1"}),
     "teamlead_a1": ({"A"}, {"A1"}),
+    "student_new": (set(), set()),
     "student_a1": ({"A"}, {"A1"}),
     "student_a2": ({"A"}, {"A2"}),   # проект виден, чужая команда A1 нет
     "student_b1": ({"B"}, {"B1"}),

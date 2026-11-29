@@ -90,3 +90,16 @@ async def test_curator_who_is_student_elsewhere(db, world, client_for):
     assert (await c.get(f"/_probe/teams/{world.team_a1.id}/enter")).json()["role"] == "curator"
     assert (await c.get(f"/_probe/teams/{world.team_b1.id}/enter")).json()["role"] == "student"
     assert (await c.get(f"/_probe/teams/{world.team_b1.id}/sprint-close")).status_code == 403
+
+
+@pytest.mark.parametrize("user_key,expected", [
+    ("student_new", 200),    # только что зарегистрировался по ссылке
+    ("student_a1", 200),     # студент другой команды (проверка «уже в команде» делает сервис)
+    ("teamlead_a1", 200),    # учётная роль Студент
+    ("organizer", 403),
+    ("curator_a", 403),
+    ("admin", 403),
+])
+async def test_invite_accept_only_for_students(client_for, user_key, expected):
+    resp = await (await client_for(user_key)).get("/_probe/invite-accept")
+    assert resp.status_code == expected
