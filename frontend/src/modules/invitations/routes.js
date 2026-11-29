@@ -5,4 +5,12 @@ export default [
     component: () => import('./views/RegisterView.vue'),
     meta: { public: true },
   },
+
+  {
+    path: '/invite/:token',
+    name: 'invite-accept',
+    component: () => import('./views/AcceptInviteView.vue'),
+    meta: { public: true },
+  },
+
 ]

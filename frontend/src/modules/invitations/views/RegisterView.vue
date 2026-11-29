@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router'
 import { getOrganizations } from '@/modules/organizations/api'
 import { registerByInvite } from '@/modules/invitations/api'
 
-// Токен приглашения берём из ссылки: /invite/:token/register
 const route = useRoute()
 const token = route.params.token
 
@@ -45,7 +44,6 @@ async function submit() {
   error.value = ''
   success.value = false
 
-  // Сбрасываем подсветку и проверяем каждое поле отдельно
   errors.full_name = !form.full_name
   errors.email = !form.email
   errors.organization_id = !form.organization_id

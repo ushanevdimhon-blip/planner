@@ -2,7 +2,6 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-// В разработке фронт на :5173, бэкенд на :8000 — проксируем, чтобы не мучиться с CORS.
 export default defineConfig({
   plugins: [vue()],
   resolve: {
