@@ -4,6 +4,12 @@ from app.api import api_router
 from app.core.exceptions import register_exception_handlers
 from app.core.logger import setup_logger
 
+from app.modules.users.models import User, Role, Organization      # noqa: F401
+from app.modules.projects.models import Project                    # noqa: F401
+from app.modules.teams.models import Team, TeamMember              # noqa: F401
+from app.modules.tasks.models import Epic, Task, Subtask           # noqa: F401
+from app.modules.invitations.models import Invitation              # noqa: F401
+
 def create_app() -> FastAPI:
     setup_logger()
 
