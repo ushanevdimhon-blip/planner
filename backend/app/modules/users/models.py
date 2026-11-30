@@ -59,6 +59,9 @@ class User(Base):
     protocol_participations: Mapped[list["ProtocolParticipant"]] = relationship(
     "ProtocolParticipant", back_populates="user", cascade="all, delete-orphan"
     )
+    notifications: Mapped[list["Notification"]] = relationship(
+    "Notification", back_populates="user", cascade="all, delete-orphan"
+    )
 
     def __repr__(self) -> str:
         return f"<User {self.login} ({self.email})>"
