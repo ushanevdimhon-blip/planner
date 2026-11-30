@@ -48,15 +48,16 @@ class User(Base):
         Integer, ForeignKey("organizations.id"), nullable=True
     )
 
-    #  УДАЛЕНО: team_id и added_to_team_date (переехали в TeamMember)
 
     # Связи
     role: Mapped["Role | None"] = relationship(back_populates="users")
     organization: Mapped["Organization | None"] = relationship(back_populates="users")
 
-    # НОВОЕ: связь с TeamMember (пользователь может быть в нескольких командах)
     team_memberships: Mapped[list["TeamMember"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
+    )
+    protocol_participations: Mapped[list["ProtocolParticipant"]] = relationship(
+    "ProtocolParticipant", back_populates="user", cascade="all, delete-orphan"
     )
 
     def __repr__(self) -> str:

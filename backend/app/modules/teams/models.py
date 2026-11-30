@@ -26,11 +26,15 @@ class Team(Base):
 
     # Связи
     project: Mapped["Project"] = relationship("Project", back_populates="teams")
-    members: Mapped[list["TeamMember"]] = relationship(  # ✅ ОБНОВЛЕНО
+    members: Mapped[list["TeamMember"]] = relationship(
         back_populates="team", cascade="all, delete-orphan"
     )
     invitations: Mapped[list["Invitation"]] = relationship(
         "Invitation", back_populates="team", cascade="all, delete-orphan"
+    )
+    
+    protocols: Mapped[list["Protocol"]] = relationship(
+    "Protocol", back_populates="team", cascade="all, delete-orphan"
     )
 
     def __repr__(self) -> str:
