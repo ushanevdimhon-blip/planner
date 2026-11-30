@@ -9,6 +9,7 @@ from app.modules.tasks.models import Epic, Task, Subtask
 from app.modules.sprints.models import Sprint
 from app.modules.protocols.models import Protocol, ProtocolParticipant
 from app.modules.notifications.models import Notification
+from app.modules.schedule.models import Schedule
 from app.modules.invitations.models import Invitation
 
 

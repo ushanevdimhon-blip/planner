@@ -62,6 +62,9 @@ class User(Base):
     notifications: Mapped[list["Notification"]] = relationship(
     "Notification", back_populates="user", cascade="all, delete-orphan"
     )
+    schedule_slots: Mapped[list["Schedule"]] = relationship(
+    "Schedule", back_populates="user", cascade="all, delete-orphan"
+    )
 
     def __repr__(self) -> str:
         return f"<User {self.login} ({self.email})>"
