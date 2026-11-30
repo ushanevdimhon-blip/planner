@@ -110,15 +110,16 @@ class Task(Base):
         Integer, nullable=False, index=True, comment="ID большой задачи"
     )
     
-    #СПРИНТ И ПРОТОКЛ ПОКА ЧТО БЕЗ ВНЕШЕНГО КЛЮЧА
     sprint_id: Mapped[int | None] = mapped_column(
-        Integer,
-        nullable=True,
-        index=True,
-        comment="ID спринта (NULL = в бэклоге)",
+    Integer,
+    ForeignKey("sprints.id", use_alter=True),
+    nullable=True,
+    index=True,
+    comment="ID спринта (NULL = в бэклоге)",
     )
     protocol_id: Mapped[int | None] = mapped_column(
         Integer,
+        ForeignKey("protocols.id", use_alter=True),
         nullable=True,
         comment="ID протокола (если создана из протокола)",
     )
