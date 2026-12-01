@@ -38,6 +38,10 @@ class ConflictError(DomainError):
     status_code = status.HTTP_409_CONFLICT
     default_message = "conflict"
 
+class GoneError(DomainError):
+    status_code = status.HTTP_410_GONE
+    default_message = "gone"
+
 
 def register_exception_handlers(app: FastAPI) -> None:
     """Регистрирует глобальные обработчики ошибок в приложении FastAPI."""

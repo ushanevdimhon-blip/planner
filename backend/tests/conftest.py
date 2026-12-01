@@ -9,16 +9,19 @@ from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, Asyn
 from sqlalchemy.pool import NullPool
 from sqlalchemy import select, text
 
-from app.main import app
-from app.core.db import get_db, Base
-from app.core.dependencies import get_current_user
-from app.core.permissions import Action, require_in
-from app.core.security import hash_password
 from app.modules.users.models import User, Role, Organization      # noqa: F401
 from app.modules.projects.models import Project                    # noqa: F401
 from app.modules.teams.models import Team, TeamMember              # noqa: F401
 from app.modules.tasks.models import Epic, Task, Subtask           # noqa: F401
 from app.modules.invitations.models import Invitation              # noqa: F401
+from app.main import app
+from app.core.db import get_db, Base
+from app.core.dependencies import get_current_user
+from app.core.permissions import Action, require, require_in
+from app.core.security import hash_password
+from app.modules.projects.models import Project
+from app.modules.teams.models import Team, TeamMember
+from app.modules.users.models import User
 from app.core.config import settings
 
 from app.modules.users.models import Organization, Role as RoleRow
@@ -39,6 +42,13 @@ TestingSessionLocal = async_sessionmaker(
     class_=AsyncSession,
     expire_on_commit=False,
 )
+
+
+@pytest.fixture
+def session_factory():
+    """Фабрика обычных сессий, каждая со своим соединением. Нужна тестам с реальными
+    коммитами и конкуренцией (db_session держит всё в одной откатываемой транзакции)."""
+    return TestingSessionLocal
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
@@ -113,7 +123,7 @@ async def test_user(db_session):
 # ---------------------------------------------------------------------------
 
 # Названия ролей как в справочнике РОЛЬ (сид миграции). Должны совпадать с ROLE_BY_NAME
-ROLE_NAMES = ["Администратор", "Организатор", "Куратор", "Студент"]
+ROLE_NAMES = ["Администратор", "Организатор", "Куратор", "Студент", "Заказчик"]
 
 
 @pytest_asyncio.fixture
@@ -127,7 +137,7 @@ class World:
     """Два проекта; в проекте A две команды.
     project A: curator_a, команда A1 (teamlead_a1, student_a1), команда A2 (student_a2)
     project B: curator_b, команда B1 (student_b1)
-    Остальные: admin, organizer.
+    Остальные: admin, organizer, customer.
     """
     users: dict
     project_a: Project
@@ -140,7 +150,6 @@ class World:
 @pytest_asyncio.fixture
 async def world(db_session) -> World:
     db = db_session
-    # create_all не запускает сид из миграции, поэтому роли создаём здесь (откатятся вместе с тестом)
     roles = {}
     for name in ROLE_NAMES:
         row = (await db.execute(select(RoleRow).where(RoleRow.name == name))).scalar_one_or_none()
@@ -168,12 +177,14 @@ async def world(db_session) -> World:
     users = {
         "admin": make("admin", "Администратор"),
         "organizer": make("organizer", "Организатор"),
+        "customer": make("customer", "Заказчик"),
         "curator_a": make("curator_a", "Куратор"),
         "curator_b": make("curator_b", "Куратор"),
         "teamlead_a1": make("teamlead_a1", "Студент"),
         "student_a1": make("student_a1", "Студент"),
         "student_a2": make("student_a2", "Студент"),
         "student_b1": make("student_b1", "Студент"),
+        "student_new": make("student_new", "Студент"),   # зарегистрирован, в команде не состоит
     }
     await db.flush()
 
@@ -226,6 +237,10 @@ def _probe_router() -> APIRouter:
     @r.get("/teams/{team_id}/kanban-configure")
     async def kanban_configure(ctx=Depends(require_in(Action.KANBAN_CONFIGURE, team_param="team_id"))):
         return {"role": ctx.role}
+
+    @r.get("/invite-accept")
+    async def invite_accept(user=Depends(require(Action.INVITE_ACCEPT))):
+        return {"user": user.login}
 
     @r.get("/teams/{team_id}/enter")
     async def enter(ctx=Depends(require_in(Action.WORKSPACE_ENTER, team_param="team_id"))):

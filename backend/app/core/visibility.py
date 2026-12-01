@@ -21,7 +21,7 @@ def visible_projects(user) -> Select:
     role = account_role(user)
     if role is Role.ORGANIZER:
         return select(Project)
-    if role is Role.ADMIN:
+    if role in (Role.ADMIN, Role.CUSTOMER):
         return select(Project).where(false())
     is_member = exists().where(
         TeamMember.project_id == Project.id, TeamMember.user_id == user.id
@@ -33,7 +33,7 @@ def visible_teams(user) -> Select:
     role = account_role(user)
     if role is Role.ORGANIZER:
         return select(Team)
-    if role is Role.ADMIN:
+    if role in (Role.ADMIN, Role.CUSTOMER):
         return select(Team).where(false())
     curated = Team.project_id.in_(select(Project.id).where(Project.curator_id == user.id))
     is_member = exists().where(TeamMember.team_id == Team.id, TeamMember.user_id == user.id)
