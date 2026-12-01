@@ -1,23 +1,30 @@
-from datetime import datetime, timedelta
-from sqlalchemy import Integer, String, DateTime, ForeignKey, CheckConstraint
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.core.db import Base
 
 
 class Invitation(Base):
-    """Ссылка-приглашение для добавления участника в команду."""
+    """Ссылка-приглашение в команду: одна на команду, действует 7 дней."""
     __tablename__ = "invitations"
     __table_args__ = (
-        CheckConstraint(
-            "revoked_at IS NULL OR expires_at < NOW()",
-            name="ck_invitations_active_logic",
+        # Не более одной неотозванной ссылки на команду. Просроченную ссылку
+        # перед выпуском новой нужно отозвать (revoked_at), иначе индекс не даст вставить новую.
+        Index(
+            "uq_invitations_team_active", "team_id",
+            unique=True, postgresql_where=text("revoked_at IS NULL"),
         ),
+        # CHECK (revoked_at IS NULL OR expires_at < NOW()) удалён: он запрещал отзывать
+        # действующую ссылку, а перевыпуск именно это и делает. «Активна» определяется
+        # запросом: revoked_at IS NULL AND expires_at > now().
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     team_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("teams.id", ondelete="CASCADE"),
-        nullable=False, comment="ID команды"
+        nullable=False, comment="ID команды",
     )
     token: Mapped[str] = mapped_column(
         String(64), unique=True, nullable=False, comment="Уникальный токен ссылки"
@@ -32,14 +39,7 @@ class Invitation(Base):
         DateTime, nullable=True, comment="Дата отзыва ссылки"
     )
 
-    # Связи
     team: Mapped["Team"] = relationship("Team", back_populates="invitations")
 
-    @property
-    def is_active(self) -> bool:
-        """Ссылка активна, если не отозвана и не истекла."""
-        now = datetime.utcnow()
-        return self.revoked_at is None and self.expires_at > now
-
     def __repr__(self) -> str:
-        return f"<Invitation token={self.token[:8]}... team_id={self.team_id}>"
+        return f"<Invitation team={self.team_id} revoked={self.revoked_at is not None}>"
