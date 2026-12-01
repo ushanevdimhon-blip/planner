@@ -133,6 +133,11 @@ async function submit() {
       <button type="submit" :disabled="sending">
         {{ sending ? 'Отправляем...' : 'Зарегистрироваться' }}
       </button>
+
+      <p class="switch">
+        Уже есть аккаунт? <RouterLink to="/login">Войти</RouterLink>
+      </p>
+
     </form>
   </div>
 </template>
@@ -150,7 +155,7 @@ async function submit() {
 .card {
   width: 50%;
   max-width: 1000px;
-  height: 470px;
+  min-height: 470px;
   margin: 50px auto;
   display: flex;
   border: 1px solid #888;
@@ -230,4 +235,17 @@ input.invalid,
 select.invalid {
   border-color: #e74c3c;
 }
+
+.switch {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: #888;
+}
+.switch a {
+  color: #5b7fbf;
+  font-weight: bold;
+  text-decoration: none;
+}
+
 </style>
