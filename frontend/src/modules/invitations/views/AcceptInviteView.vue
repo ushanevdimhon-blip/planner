@@ -2,10 +2,16 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getInvite, acceptInvite, declineInvite } from '@/modules/invitations/api'
+import { useAuthStore } from '@/modules/auth/stores/auth.store'
 
 // Токен приглашения берём из ссылки: /invite/:token
 const route = useRoute()
 const token = route.params.token
+const auth = useAuthStore()
+
+// Куда вести невошедшего человека: после регистрации/входа он вернётся на эту страницу
+const registerTo = `/invite/${token}/register`
+const loginTo = { path: '/login', query: { redirect: `/invite/${token}` } }
 
 const invite = ref(null)
 const loading = ref(true)
@@ -66,12 +72,23 @@ const onDecline = () => answer(declineInvite, 'declined')
     <p v-if="result === 'accepted'" class="ok">Вы приняли приглашение!</p>
     <p v-if="result === 'declined'" class="muted">Вы отклонили приглашение.</p>
 
-    <div v-if="invite && !result" class="actions">
-      <button class="primary" :disabled="sending" @click="onAccept">
+    <!-- Вошёл в систему: можно принять или отклонить -->
+    <div v-if="invite && !result && auth.isLoggedIn" class="actions">
+      <button class="btn primary" :disabled="sending" @click="onAccept">
         {{ sending ? 'Подождите...' : 'Принять приглашение' }}
       </button>
-      <button class="secondary" :disabled="sending" @click="onDecline">Отклонить</button>
+      <button class="btn secondary" :disabled="sending" @click="onDecline">Отклонить</button>
     </div>
+
+    <!-- Не вошёл: принять нельзя (нужна авторизация), предлагаем регистрацию или вход -->
+    <template v-if="invite && !result && !auth.isLoggedIn">
+      <div class="actions">
+        <RouterLink :to="registerTo" class="btn primary">Зарегистрироваться</RouterLink>
+      </div>
+      <p class="switch">
+        Уже есть аккаунт? <RouterLink :to="loginTo">Войти</RouterLink>
+      </p>
+    </template>
   </div>
 </template>
 
@@ -134,15 +151,17 @@ p {
   margin-top: 8px;
 }
 
-button {
+.btn {
   flex: 1;
   padding: 10px;
   font-size: 15px;
   font-weight: bold;
+  text-align: center;
+  text-decoration: none;
   border-radius: 8px;
   cursor: pointer;
 }
-button:disabled {
+.btn:disabled {
   opacity: 0.6;
   cursor: default;
 }
@@ -157,5 +176,16 @@ button:disabled {
   color: #ccc;
   background: transparent;
   border: 1px solid #888;
+}
+.switch {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: #888;
+}
+.switch a {
+  color: #5b7fbf;
+  font-weight: bold;
+  text-decoration: none;
 }
 </style>
