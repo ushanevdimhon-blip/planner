@@ -10,3 +10,4 @@ npm run dev
 ```
 Страница регистрации (на заглушках): http://localhost:5173/invite/test-token/register
 Страница входа (на заглушках): http://localhost:5173/login
+Страница ссылки-приглашения в команду (на заглушках): http://localhost:5173/team/invite
