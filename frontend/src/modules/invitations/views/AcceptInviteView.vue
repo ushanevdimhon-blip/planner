@@ -72,22 +72,33 @@ const onDecline = () => answer(declineInvite, 'declined')
     <p v-if="result === 'accepted'" class="ok">Вы приняли приглашение!</p>
     <p v-if="result === 'declined'" class="muted">Вы отклонили приглашение.</p>
 
-    <!-- Вошёл в систему: можно принять или отклонить -->
-    <div v-if="invite && !result && auth.isLoggedIn" class="actions">
-      <button class="btn primary" :disabled="sending" @click="onAccept">
+    <!-- Кнопки видны всем, но без входа заблокированы -->
+    <div v-if="invite && !result" class="actions">
+      <button
+        class="btn primary"
+        :disabled="sending || !auth.isLoggedIn"
+        :title="auth.isLoggedIn ? '' : 'Сначала зарегистрируйтесь или войдите'"
+        @click="onAccept"
+      >
         {{ sending ? 'Подождите...' : 'Принять приглашение' }}
       </button>
-      <button class="btn secondary" :disabled="sending" @click="onDecline">Отклонить</button>
+      <button
+        class="btn secondary"
+        :disabled="sending || !auth.isLoggedIn"
+        :title="auth.isLoggedIn ? '' : 'Сначала зарегистрируйтесь или войдите'"
+        @click="onDecline"
+      >
+        Отклонить
+      </button>
     </div>
 
-    <!-- Не вошёл: принять нельзя (нужна авторизация), предлагаем регистрацию или вход -->
+    <!-- Не вошёл: после регистрации или входа вернёмся сюда же -->
     <template v-if="invite && !result && !auth.isLoggedIn">
+      <p class="hint">Чтобы принять приглашение, зарегистрируйтесь или войдите.</p>
       <div class="actions">
         <RouterLink :to="registerTo" class="btn primary">Зарегистрироваться</RouterLink>
+        <RouterLink :to="loginTo" class="btn secondary">Войти</RouterLink>
       </div>
-      <p class="switch">
-        Уже есть аккаунт? <RouterLink :to="loginTo">Войти</RouterLink>
-      </p>
     </template>
   </div>
 </template>
@@ -177,15 +188,9 @@ p {
   background: transparent;
   border: 1px solid #888;
 }
-.switch {
-  margin: 14px 0 0;
-  text-align: center;
+.hint {
+  margin: 16px 0 0;
   font-size: 13px;
   color: #888;
-}
-.switch a {
-  color: #5b7fbf;
-  font-weight: bold;
-  text-decoration: none;
 }
 </style>
