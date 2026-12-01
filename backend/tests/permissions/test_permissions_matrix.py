@@ -12,8 +12,8 @@ TEAM = {R.ORGANIZER, R.CURATOR, R.TEAMLEAD, R.STUDENT}
 
 EXPECTED = {
     A.USER_CREATE: {R.ADMIN},
-    A.SCHEDULE_VIEW: TEAM,
-    A.SCHEDULE_MARK_OWN: TEAM,
+    A.SCHEDULE_VIEW: TEAM | {R.CUSTOMER},
+    A.SCHEDULE_MARK_OWN: TEAM | {R.CUSTOMER},
     A.PROJECT_CREATE: {R.ORGANIZER},
     A.PROJECT_UPDATE: {R.ORGANIZER},
     A.PROJECT_VIEW: TEAM,
@@ -47,6 +47,11 @@ def test_role_x_action(role, action):
 def test_admin_only_manages_users():
     allowed = {a for a in Action if can(Role.ADMIN, a)}
     assert allowed == {Action.USER_CREATE}
+
+
+def test_customer_only_schedule():
+    allowed = {a for a in Action if can(Role.CUSTOMER, a)}
+    assert allowed == {Action.SCHEDULE_VIEW, Action.SCHEDULE_MARK_OWN}
 
 
 def test_only_teamlead_writes_protocols():

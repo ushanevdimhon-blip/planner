@@ -16,6 +16,7 @@ CASES = [
     ("curator_b", "/_probe/teams/{a1}/sprint-close", 404),
     ("student_b1", "/_probe/teams/{a1}/sprint-close", 404),
     ("admin", "/_probe/teams/{a1}/sprint-close", 404),
+    ("customer", "/_probe/teams/{a1}/sprint-close", 404),
     ("organizer", f"/_probe/teams/{NOT_EXISTING}/sprint-close", 404),
 
     # вход в рабочую область
@@ -53,6 +54,7 @@ CASES = [
     ("curator_b", "/_probe/projects/{pa}/view", 404),
     ("student_b1", "/_probe/projects/{pa}/view", 404),
     ("admin", "/_probe/projects/{pa}/view", 404),
+    ("customer", "/_probe/projects/{pa}/view", 404),
     ("organizer", f"/_probe/projects/{NOT_EXISTING}/view", 404),
 
     # раздел «Команды»: только Организатор и Куратор своего проекта
@@ -99,6 +101,7 @@ async def test_curator_who_is_student_elsewhere(db, world, client_for):
     ("organizer", 403),
     ("curator_a", 403),
     ("admin", 403),
+    ("customer", 403),
 ])
 async def test_invite_accept_only_for_students(client_for, user_key, expected):
     resp = await (await client_for(user_key)).get("/_probe/invite-accept")

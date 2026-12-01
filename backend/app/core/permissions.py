@@ -21,6 +21,7 @@ class Role(StrEnum):
     """Эффективная роль в контексте запроса."""
     ADMIN = "admin"
     ORGANIZER = "organizer"
+    CUSTOMER = "customer"
     CURATOR = "curator"
     TEAMLEAD = "teamlead"
     STUDENT = "student"
@@ -55,8 +56,8 @@ _TEAM = {R.ORGANIZER, R.CURATOR, R.TEAMLEAD, R.STUDENT}
 
 MATRIX: dict[Action, set[Role]] = {
     Action.USER_CREATE: {R.ADMIN},
-    Action.SCHEDULE_VIEW: _TEAM,
-    Action.SCHEDULE_MARK_OWN: _TEAM,
+    Action.SCHEDULE_VIEW: _TEAM | {R.CUSTOMER},
+    Action.SCHEDULE_MARK_OWN: _TEAM | {R.CUSTOMER},
     Action.PROJECT_CREATE: {R.ORGANIZER},
     Action.PROJECT_UPDATE: {R.ORGANIZER},
     Action.PROJECT_VIEW: _TEAM,
@@ -87,6 +88,7 @@ GLOBAL_ACTIONS = {
 ROLE_BY_NAME: dict[str, Role] = {
     "Администратор": Role.ADMIN,
     "Организатор": Role.ORGANIZER,
+    "Заказчик": Role.CUSTOMER,
     "Куратор": Role.CURATOR,
     "Студент": Role.STUDENT,
 }
@@ -130,7 +132,7 @@ async def get_effective_role(
     account = account_role(user)
 
     # Администратор к проектам и командам доступа не имеет
-    if account is Role.ADMIN:
+    if account in (Role.ADMIN, Role.CUSTOMER):
         return None
 
     if team_id is not None:

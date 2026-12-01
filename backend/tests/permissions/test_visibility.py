@@ -8,6 +8,7 @@ from app.core.visibility import visible_projects, visible_team_ids, visible_team
 # пользователь → (видимые проекты, видимые команды)
 EXPECTED = {
     "admin": (set(), set()),
+    "customer": (set(), set()),
     "organizer": ({"A", "B"}, {"A1", "A2", "B1"}),
     "curator_a": ({"A"}, {"A1", "A2"}),
     "curator_b": ({"B"}, {"B1"}),

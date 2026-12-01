@@ -113,7 +113,7 @@ async def test_user(db_session):
 # ---------------------------------------------------------------------------
 
 # Названия ролей как в справочнике РОЛЬ (сид миграции). Должны совпадать с ROLE_BY_NAME
-ROLE_NAMES = ["Администратор", "Организатор", "Куратор", "Студент"]
+ROLE_NAMES = ["Администратор", "Организатор", "Куратор", "Студент", "Заказчик"]
 
 
 @pytest_asyncio.fixture
@@ -127,7 +127,7 @@ class World:
     """Два проекта; в проекте A две команды.
     project A: curator_a, команда A1 (teamlead_a1, student_a1), команда A2 (student_a2)
     project B: curator_b, команда B1 (student_b1)
-    Остальные: admin, organizer.
+    Остальные: admin, organizer, customer.
     """
     users: dict
     project_a: Project
@@ -168,6 +168,7 @@ async def world(db_session) -> World:
     users = {
         "admin": make("admin", "Администратор"),
         "organizer": make("organizer", "Организатор"),
+        "customer": make("customer", "Заказчик"),
         "curator_a": make("curator_a", "Куратор"),
         "curator_b": make("curator_b", "Куратор"),
         "teamlead_a1": make("teamlead_a1", "Студент"),
