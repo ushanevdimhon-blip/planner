@@ -1,4 +1,8 @@
 import { API_URL } from './config'
+import router from '@/router'
+import { useAuthStore } from '@/modules/auth/stores/auth.store'
+
+// Единая точка для запросов к бэкенду. Модули вызывают http.get/post/..., а не fetch.
 
 export class ApiError extends Error {
   constructor(message, status, data) {
@@ -21,6 +25,17 @@ async function request(method, path, body) {
 
   const data = res.status === 204 ? null : await res.json().catch(() => null)
   if (!res.ok) {
+    // Токен истёк (или недействителен): отправляем на вход и запоминаем,
+    // куда вернуть человека после входа (например, на страницу приглашения).
+    // Неверный пароль при самом входе (/auth/login) сюда не относится.
+    const current = router.currentRoute.value
+    if (res.status === 401 && token && !path.startsWith('/auth/login')) {
+      useAuthStore().logout()
+      if (current.path !== '/login') {
+        router.push({ path: '/login', query: { redirect: current.fullPath } })
+      }
+    }
+    // FastAPI отдаёт текст ошибки в поле detail
     const message = typeof data?.detail === 'string' ? data.detail : 'Ошибка запроса'
     throw new ApiError(message, res.status, data)
   }

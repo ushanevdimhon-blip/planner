@@ -1,11 +1,13 @@
 <script setup>
 import { reactive, ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { getOrganizations } from '@/modules/organizations/api'
 import { registerByInvite } from '@/modules/invitations/api'
+import { useAuthStore } from '@/modules/auth/stores/auth.store'
 
-// Токен приглашения берём из ссылки: /invite/:token/register
 const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
 const token = route.params.token
 
 const form = reactive({
@@ -29,7 +31,6 @@ const organizations = ref([])
 const loading = ref(true)
 const sending = ref(false)
 const error = ref('')
-const success = ref(false)
 
 onMounted(async () => {
   try {
@@ -43,9 +44,7 @@ onMounted(async () => {
 
 async function submit() {
   error.value = ''
-  success.value = false
 
-  // Сбрасываем подсветку и проверяем каждое поле отдельно
   errors.full_name = !form.full_name
   errors.email = !form.email
   errors.organization_id = !form.organization_id
@@ -63,8 +62,10 @@ async function submit() {
 
   sending.value = true
   try {
-    await registerByInvite(token, { ...form })
-    success.value = true
+    const res = await registerByInvite(token, { ...form })
+    // Бэкенд сразу возвращает токен: сохраняем и возвращаемся на страницу приглашения
+    if (res?.access_token) auth.setToken(res.access_token)
+    router.replace(`/invite/${token}`)
   } catch (e) {
     error.value = e.message
   } finally {
@@ -130,11 +131,15 @@ async function submit() {
       </div>
 
       <p v-if="error" class="error">{{ error }}</p>
-      <p v-if="success" class="ok">Регистрация прошла успешно!</p>
 
       <button type="submit" :disabled="sending">
         {{ sending ? 'Отправляем...' : 'Зарегистрироваться' }}
       </button>
+
+      <p class="switch">
+        Уже есть аккаунт? <RouterLink :to="{ path: '/login', query: { redirect: `/invite/${token}` } }">Войти</RouterLink>
+      </p>
+
     </form>
   </div>
 </template>
@@ -152,7 +157,7 @@ async function submit() {
 .card {
   width: 50%;
   max-width: 1000px;
-  height: 470px;
+  min-height: 470px;
   margin: 50px auto;
   display: flex;
   border: 1px solid #888;
@@ -223,13 +228,22 @@ button:disabled {
   margin: 0;
   color: #e74c3c;
 }
-.ok {
-  margin: 0;
-  color: #2ecc71;
-}
 
 input.invalid,
 select.invalid {
   border-color: #e74c3c;
 }
+
+.switch {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: #888;
+}
+.switch a {
+  color: #5b7fbf;
+  font-weight: bold;
+  text-decoration: none;
+}
+
 </style>
