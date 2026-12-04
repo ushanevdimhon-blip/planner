@@ -2,7 +2,9 @@ from fastapi import APIRouter
 
 from app.modules.auth.router import router as auth_router
 from app.modules.invitations.router import router as invitation_router
+from app.modules.teams.router import router as team_router
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth_router)
 api_router.include_router(invitation_router)
+api_router.include_router(team_router)
