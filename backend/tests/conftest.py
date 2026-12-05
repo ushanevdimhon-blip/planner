@@ -18,6 +18,7 @@ from app.modules.sprints.models import Sprint                      # noqa: F401
 from app.modules.protocols.models import Protocol                  # noqa: F401
 from app.modules.notifications.models import NotificationStatus, Notification # noqa: F401
 from app.modules.schedule.models import Schedule                   # noqa: F401
+
 from app.main import app
 from app.core.db import get_db, Base
 from app.core.dependencies import get_current_user
