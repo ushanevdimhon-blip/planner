@@ -9,6 +9,10 @@ from app.modules.projects.models import Project                    # noqa: F401
 from app.modules.teams.models import Team, TeamMember              # noqa: F401
 from app.modules.tasks.models import Epic, Task, Subtask           # noqa: F401
 from app.modules.invitations.models import Invitation              # noqa: F401
+from app.modules.sprints.models import Sprint                      # noqa: F401
+from app.modules.protocols.models import Protocol                  # noqa: F401
+from app.modules.notifications.models import NotificationStatus, Notification # noqa: F401
+from app.modules.schedule.models import Schedule                   # noqa: F401
 
 def create_app() -> FastAPI:
     setup_logger()
