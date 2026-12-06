@@ -1,0 +1,26 @@
+/* Общие стили внутренних страниц (после входа). Классы с префиксом ui-,
+   чтобы не пересекаться со стилями отдельных страниц. */
+.page { width: 100%; max-width: 1000px; margin: 30px auto; padding: 0 20px; }
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.page-head h1 { margin: 0; font-size: 22px; color: #fff; }
+
+.ui-btn { display: inline-block; padding: 8px 16px; font-size: 14px; font-weight: bold; color: #ccc; background: #1f2937; border: 1px solid #5b7fbf; border-radius: 8px; cursor: pointer; text-decoration: none; font-family: inherit; }
+.ui-btn--secondary { background: transparent; border-color: #888; }
+.ui-btn:disabled { opacity: 0.5; cursor: default; }
+
+.ui-table { width: 100%; border-collapse: collapse; background: #121212; border: 1px solid #888; }
+.ui-table th, .ui-table td { padding: 10px 14px; text-align: left; font-size: 14px; border-bottom: 1px solid #333; }
+.ui-table th { color: #aaa; font-weight: normal; background: #181818; }
+.ui-table a { color: #7fa2e0; font-weight: bold; text-decoration: none; }
+.ui-table .ui-cell-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+.ui-card { padding: 20px 24px; background: #121212; border: 1px solid #888; }
+.ui-muted { color: #888; }
+.ui-empty { padding: 24px; color: #aaa; font-size: 14px; line-height: 1.5; border: 1px dashed #555; }
+.ui-error { margin: 0 0 12px; padding: 10px 12px; color: #f5b7b1; background: rgba(231, 76, 60, 0.15); border: 1px solid #e74c3c; }
+.ui-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+
+.ui-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.ui-input { width: 100%; padding: 8px 10px; font-size: 14px; font-family: inherit; color: #eee; background: #121212; border: 1px solid #888; color-scheme: dark; }
+.ui-input.invalid { border-color: #e74c3c; }
+textarea.ui-input { resize: vertical; min-height: 80px; }
