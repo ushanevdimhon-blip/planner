@@ -178,11 +178,11 @@ def require_in(action: Action, *, team_param: str | None = None, project_param: 
             if project_param:
                 ctx["project_id"] = int(request.path_params[project_param])
         except (KeyError, ValueError) as e:
-            logger.error(f"{e}: user_id=%s action=%s", user.id, action)
+            logger.warning("bad path param: user_id=%s action=%s", user.id, action)
             raise NotFoundError()
         role = await get_effective_role(db, user, **ctx)
         if role is None:
-            logger.info("object hidden: user_id=%s role=%s action=%s", user.id, role, action)
+            logger.info("object hidden: user_id=%s account_role=%s action=%s ctx=%s",user.id, account_role(user), action, ctx)
             raise NotFoundError()          # нет доступа к объекту → 404
         if not can(role, action):
             logger.warning("permission denied: user_id=%s role=%s action=%s", user.id, role, action)
