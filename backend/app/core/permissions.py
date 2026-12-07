@@ -49,6 +49,8 @@ class Action(StrEnum):
     PROTOCOL_WRITE = "protocol:write"  # создание, правка, «Создать задачу» из протокола
     SUBTASK_TOGGLE = "subtask:toggle"  # отметка «Выполнено» у подзадачи
     # task:close и task:edit_links проверяются по объекту (assignee_id) в сервисе
+    ORGANIZATION_VIEW = "organization:view"
+    ORGANIZATION_CREATE = "organization:create"
 
 
 R = Role
@@ -75,6 +77,8 @@ MATRIX: dict[Action, set[Role]] = {
     Action.KANBAN_CONFIGURE: {R.CURATOR, R.TEAMLEAD},
     Action.PROTOCOL_WRITE: {R.TEAMLEAD},
     Action.SUBTASK_TOGGLE: _TEAM,
+    Action.ORGANIZATION_VIEW: set(),  # публичное действие (доступно всем)
+    Action.ORGANIZATION_CREATE: {R.CUSTOMER},  # только Заказчик
 }
 
 # Действия без контекста объекта: проверяются только по учётной роли.
@@ -82,6 +86,7 @@ GLOBAL_ACTIONS = {
     Action.USER_CREATE, Action.PROJECT_CREATE,
     Action.PROJECT_UPDATE, Action.TEAM_CREATE, Action.INVITE_MANAGE,
     Action.INVITE_ACCEPT, Action.SCHEDULE_VIEW, Action.SCHEDULE_MARK_OWN,
+    Action.ORGANIZATION_VIEW, Action.ORGANIZATION_CREATE,
 }
 
 
