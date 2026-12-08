@@ -78,6 +78,6 @@ watch(
   font-size: 14px;
 }
 .label {
-  color: #aaa;
+  color: var(--c-muted);
 }
 </style>
