@@ -13,6 +13,14 @@ class Settings(BaseSettings):
     ALGORITHM: str
     ACCESS_TOKEN_EXP_MINUTES: int
 
+    # первый администратор (scripts/bootstrap_admin.py)
+    ADMIN_LOGIN: str | None = None
+    ADMIN_PASSWORD: str | None = None
+    ADMIN_EMAIL: str | None = None
+    ADMIN_LAST_NAME: str = "Администратор"
+    ADMIN_FIRST_NAME: str = "Системный"
+    ADMIN_ORGANIZATION: str | None = None
+
     class Config:
         env_file = BASE_DIR / ".env"
 
