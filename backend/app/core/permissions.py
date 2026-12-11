@@ -46,6 +46,7 @@ class Action(StrEnum):
     SPRINT_CLOSE = "sprint:close"
     KANBAN_MOVE = "kanban:move_card"
     KANBAN_CONFIGURE = "kanban:configure"
+    PROTOCOL_VIEW = "protocol:view"  # чтение списка и карточки
     PROTOCOL_WRITE = "protocol:write"  # создание, правка, «Создать задачу» из протокола
     SUBTASK_TOGGLE = "subtask:toggle"  # отметка «Выполнено» у подзадачи
     # task:close и task:edit_links проверяются по объекту (assignee_id) в сервисе
@@ -75,6 +76,7 @@ MATRIX: dict[Action, set[Role]] = {
     Action.SPRINT_CLOSE: {R.CURATOR, R.TEAMLEAD},
     Action.KANBAN_MOVE: _TEAM,
     Action.KANBAN_CONFIGURE: {R.CURATOR, R.TEAMLEAD},
+    Action.PROTOCOL_VIEW: _TEAM,  # все участники команды: Организатор, Куратор, Тимлид, Студент
     Action.PROTOCOL_WRITE: {R.TEAMLEAD},
     Action.SUBTASK_TOGGLE: _TEAM,
     Action.ORGANIZATION_VIEW: set(),  # публичное действие (доступно всем)
@@ -87,6 +89,7 @@ GLOBAL_ACTIONS = {
     Action.PROJECT_UPDATE, Action.TEAM_CREATE, Action.INVITE_MANAGE,
     Action.INVITE_ACCEPT, Action.SCHEDULE_VIEW, Action.SCHEDULE_MARK_OWN,
     Action.ORGANIZATION_VIEW, Action.ORGANIZATION_CREATE,
+    Action.PROTOCOL_WRITE,
 }
 
 
