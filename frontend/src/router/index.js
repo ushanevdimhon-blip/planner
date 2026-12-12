@@ -3,8 +3,8 @@ import authRoutes from '@/modules/auth/routes'
 import invitationsRoutes from '@/modules/invitations/routes'
 import projectsRoutes from '@/modules/projects/routes'
 import teamsRoutes from '@/modules/teams/routes'
+import scheduleRoutes from '@/modules/schedule/routes'
 
-// Каждый модуль отдаёт свой массив маршрутов, здесь они только собираются.
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -12,10 +12,9 @@ const router = createRouter({
     ...invitationsRoutes,
     ...projectsRoutes,
     ...teamsRoutes,
+    ...scheduleRoutes,
     { path: '/:pathMatch(.*)*', redirect: '/login' },
   ],
 })
-
-
 
 export default router

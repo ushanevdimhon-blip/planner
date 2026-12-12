@@ -29,7 +29,7 @@ function onRoleChange() {
       <span class="brand">Планировщик ПП</span>
       <nav>
         <RouterLink to="/projects">Главная</RouterLink>
-        <span class="off" title="Скоро">Расписание</span>
+        <RouterLink to="/schedule">Расписание</RouterLink>
         <span class="off" title="Скоро">Уведомления</span>
         <span class="off" title="Скоро">Профиль</span>
       </nav>
