@@ -1,0 +1,52 @@
+/* Общие стили внутренних страниц (после входа).
+   Цвета заданы переменными в одном месте: меняйте здесь. */
+:root {
+  --c-header: #536b43;   /* шапка */
+  --c-page: #f5ebdd;     /* фон страницы */
+  --c-accent: #6fbf3e;   /* яркий зелёный: главные кнопки */
+  --c-accent-hover: #5fae30;
+  --c-on-accent: #1f2e14; /* текст на ярком зелёном */
+
+  --c-text: #2e3a26;
+  --c-muted: #6f7a62;
+  --c-card: #fbf6ee;      /* карточки и таблицы чуть светлее фона */
+  --c-head-row: #ebdfcb;  /* строка заголовков таблицы */
+  --c-border: #d6c9b2;
+  --c-danger: #b83a2c;
+}
+
+.page { width: 100%; max-width: 1000px; margin: 30px auto; padding: 0 20px 40px; }
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.page-head h1 { margin: 0; font-size: 24px; color: var(--c-text); }
+
+/* Кнопки */
+.ui-btn { display: inline-block; padding: 9px 18px; font-size: 14px; font-weight: bold; font-family: inherit; color: var(--c-on-accent); background: var(--c-accent); border: 1px solid var(--c-accent); border-radius: 8px; cursor: pointer; text-decoration: none; transition: background 0.15s; }
+.ui-btn:hover { background: var(--c-accent-hover); border-color: var(--c-accent-hover); }
+.ui-btn--secondary { color: var(--c-header); background: transparent; border-color: var(--c-header); }
+.ui-btn--secondary:hover { background: rgba(83, 107, 67, 0.1); border-color: var(--c-header); }
+.ui-btn:disabled { opacity: 0.45; cursor: default; }
+.ui-btn:disabled:hover { background: var(--c-accent); }
+.ui-btn--secondary:disabled:hover { background: transparent; }
+
+/* Таблица */
+.ui-table { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; background: var(--c-card); border: 1px solid var(--c-border); border-radius: 10px; }
+.ui-table th, .ui-table td { padding: 12px 16px; text-align: left; font-size: 14px; border-bottom: 1px solid var(--c-border); }
+.ui-table th { color: var(--c-muted); font-weight: bold; background: var(--c-head-row); }
+.ui-table tbody tr:last-child td { border-bottom: 0; }
+.ui-table a:not(.ui-btn) { color: var(--c-header); font-weight: bold; text-decoration: none; }
+.ui-table a:not(.ui-btn):hover { text-decoration: underline; }
+.ui-table .ui-cell-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* Карточки и сообщения */
+.ui-card { padding: 22px 26px; background: var(--c-card); border: 1px solid var(--c-border); border-radius: 10px; }
+.ui-muted { color: var(--c-muted); }
+.ui-empty { padding: 26px; color: var(--c-muted); font-size: 14px; line-height: 1.5; border: 1px dashed var(--c-border); border-radius: 10px; }
+.ui-error { margin: 0 0 12px; padding: 10px 14px; color: var(--c-danger); background: rgba(184, 58, 44, 0.08); border: 1px solid var(--c-danger); border-radius: 8px; font-size: 14px; }
+.ui-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+
+/* Поля форм */
+.ui-field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--c-muted); }
+.ui-input { width: 100%; padding: 9px 11px; font-size: 14px; font-family: inherit; color: var(--c-text); background: #fffdf9; border: 1px solid #c9bda6; border-radius: 8px; }
+.ui-input:focus { outline: 2px solid var(--c-accent); outline-offset: 0; border-color: var(--c-header); }
+.ui-input.invalid { border-color: var(--c-danger); }
+textarea.ui-input { resize: vertical; min-height: 80px; }

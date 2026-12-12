@@ -1,11 +1,12 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { getInvite, acceptInvite, declineInvite } from '@/modules/invitations/api'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
 
 // Токен приглашения берём из ссылки: /invite/:token
 const route = useRoute()
+const router = useRouter()
 const token = route.params.token
 const auth = useAuthStore()
 
@@ -37,12 +38,18 @@ const membersText = computed(() => {
   return `${names} (${members.length} из ${member_limit})`
 })
 
+let redirectTimer = null
+onBeforeUnmount(() => clearTimeout(redirectTimer))
+
 async function answer(action, status) {
   error.value = ''
   sending.value = true
   try {
     await action(token)
     result.value = status
+    if (status === 'accepted') {
+      redirectTimer = setTimeout(() => router.push('/projects'), 1000)
+    }
   } catch (e) {
     // Например, место заняли, пока человек думал
     error.value = e.message
