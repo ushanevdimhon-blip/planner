@@ -22,7 +22,7 @@
 
 Нужны две БД: рабочая и отдельная тестовая. Тесты создают и удаляют в тестовой БД все таблицы, **не указывайте в `TEST_DATABASE_URL` рабочую базу**.
 
-В примере `.env` рабочая БД на порту 5432, тестовая на 5433. Это либо два экземпляра PostgreSQL, либо одна БД на двух портах. Проще всего второй экземпляр поднять в Docker:
+В примере `../backend/.env` рабочая БД на порту 5432, тестовая на 5433. Это либо два экземпляра PostgreSQL, либо одна БД на двух портах. Проще всего второй экземпляр поднять в Docker:
 
 ```bash
 docker run -d --name planner-test-db -e POSTGRES_PASSWORD=ваш_пароль -e POSTGRES_DB=planner_test_db -p 5433:5432 postgres:16
@@ -49,9 +49,9 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### 3.2. Файл `.env`
+### 3.2. Файл `../backend/.env`
 
-Создайте `.env` в корне бэкенда.
+Создайте `../backend/.env` в корне бэкенда.
 
 ```env
 # Рабочая БД (драйвер asyncpg, как и у тестовой)        
@@ -97,6 +97,9 @@ pytest -x -q                        # остановиться на первой
 
 ## 4. Фронтенд
 
+Создайте в директории фронтенда файл .env.local копируйте содержимое файла .env.example,
+замените VITE_USE_MOCK=true на VITE_USE_MOCK=false
+
 ```powershell
 cd .\frontend\        
 npm install        
@@ -116,7 +119,7 @@ VITE_API_URL=http://localhost:8000/api
 ## 5. Порядок запуска с нуля
 
 1. Поднять PostgreSQL (рабочую и тестовую БД).
-2. Создать `.env`.
+2. Создать `../backend/.env`.
 3. `pip install -r requirements.txt`, затем `alembic upgrade head`.
 4. Завести первого администратора (п. 3.5).
 5. `uvicorn app.main:app --reload`.
