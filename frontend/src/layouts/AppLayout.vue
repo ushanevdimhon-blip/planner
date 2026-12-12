@@ -3,11 +3,11 @@ import { ref, onMounted } from 'vue'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
 import { getMe } from '@/modules/users/api'
 import { USE_MOCK } from '@/core/config'
-import { MOCK_ROLES, getMockRole, setMockRole } from '@/core/mockRole'
+import { MOCK_ROLES, getMockUser, setMockRole } from '@/core/mockRole'
 import '@/assets/ui.css'
 
 const auth = useAuthStore()
-const mockRole = ref(getMockRole())
+const mockRole = ref(getMockUser())
 
 onMounted(async () => {
   try {
@@ -29,7 +29,7 @@ function onRoleChange() {
       <span class="brand">Планировщик ПП</span>
       <nav>
         <RouterLink to="/projects">Главная</RouterLink>
-        <span class="off" title="Скоро">Расписание</span>
+        <RouterLink to="/schedule">Расписание</RouterLink>
         <span class="off" title="Скоро">Уведомления</span>
         <span class="off" title="Скоро">Профиль</span>
       </nav>
