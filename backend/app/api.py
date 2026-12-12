@@ -7,6 +7,7 @@ from app.modules.teams.router import router as team_router
 from app.modules.users.router import router as user_router
 from app.modules.organizations.router import router as organization_router
 from app.modules.protocols.router import router as protocol_router
+from app.modules.schedule.router import router as schedule_router
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth_router)
@@ -16,3 +17,4 @@ api_router.include_router(team_router)
 api_router.include_router(user_router)
 api_router.include_router(organization_router)
 api_router.include_router(protocol_router)
+api_router.include_router(schedule_router)

@@ -13,6 +13,7 @@ from app.modules.sprints.models import Sprint                      # noqa: F401
 from app.modules.protocols.models import Protocol                  # noqa: F401
 from app.modules.notifications.models import NotificationStatus, Notification # noqa: F401
 from app.modules.schedule.models import Schedule                   # noqa: F401
+from app.modules.protocols.models import Protocol, ProtocolParticipant  # noqa: F401
 
 def create_app() -> FastAPI:
     setup_logger()
