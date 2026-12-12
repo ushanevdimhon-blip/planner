@@ -79,8 +79,8 @@ MATRIX: dict[Action, set[Role]] = {
     Action.PROTOCOL_VIEW: _TEAM,  # все участники команды: Организатор, Куратор, Тимлид, Студент
     Action.PROTOCOL_WRITE: {R.TEAMLEAD},
     Action.SUBTASK_TOGGLE: _TEAM,
-    Action.ORGANIZATION_VIEW: set(),  # публичное действие (доступно всем)
-    Action.ORGANIZATION_CREATE: {R.CUSTOMER},  # только Заказчик
+    Action.ORGANIZATION_CREATE: {R.ADMIN},
+    Action.ORGANIZATION_VIEW: {R.ADMIN, R.ORGANIZER, R.CUSTOMER, R.CURATOR, R.TEAMLEAD, R.STUDENT},
 }
 
 # Действия без контекста объекта: проверяются только по учётной роли.
