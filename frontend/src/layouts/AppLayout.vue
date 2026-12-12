@@ -3,11 +3,11 @@ import { ref, onMounted } from 'vue'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
 import { getMe } from '@/modules/users/api'
 import { USE_MOCK } from '@/core/config'
-import { MOCK_ROLES, getMockRole, setMockRole } from '@/core/mockRole'
+import { MOCK_ROLES, getMockUser, setMockRole } from '@/core/mockRole'
 import '@/assets/ui.css'
 
 const auth = useAuthStore()
-const mockRole = ref(getMockRole())
+const mockRole = ref(getMockUser())
 
 onMounted(async () => {
   try {
