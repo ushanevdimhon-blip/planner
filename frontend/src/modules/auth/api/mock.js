@@ -1,4 +1,4 @@
-exexport async function loginUser(data) {
+export async function loginUser(data)  {
     await new Promise((r) => setTimeout(r, 700))
 
     // В настоящем бэкенде пользователь admin / password123
