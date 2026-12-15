@@ -31,7 +31,7 @@ function onRoleChange() {
         <RouterLink to="/projects">Главная</RouterLink>
         <RouterLink to="/schedule">Расписание</RouterLink>
         <span class="off" title="Скоро">Уведомления</span>
-        <span class="off" title="Скоро">Профиль</span>
+        <RouterLink to="/profile">Профиль</RouterLink>
       </nav>
 
       <!-- Только на заглушках: переключатель роли для проверки страниц -->
