@@ -7,7 +7,6 @@ export default [{
         path: '/projects/:projectId/teams/new',
         component: () =>
             import ('@/layouts/AppLayout.vue'),
-        meta: { public: true }, // ВРЕМЕННО: обход входа
         children: [
             { path: '', name: 'team-create', component: () =>
                     import ('./views/TeamFormView.vue') },
@@ -17,7 +16,6 @@ export default [{
         path: '/teams/:id(\\d+)/edit',
         component: () =>
             import ('@/layouts/AppLayout.vue'),
-        meta: { public: true }, // ВРЕМЕННО: обход входа
         children: [
             { path: '', name: 'team-edit', component: () =>
                     import ('./views/TeamFormView.vue') },
@@ -27,7 +25,6 @@ export default [{
         path: '/teams/:id(\\d+)',
         component: () =>
             import ('@/layouts/AppLayout.vue'),
-        meta: { public: true }, // ВРЕМЕННО: обход входа
         beforeEnter: (to, from, next) => {
             if (canAccessTeam(to.params.id)) next()
             else {
