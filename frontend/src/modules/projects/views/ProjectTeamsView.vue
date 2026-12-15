@@ -56,7 +56,7 @@ onMounted(async () => {
       <tbody>
         <tr v-for="t in teams" :key="t.id">
           <td>{{ t.name }}</td>
-          <td>{{ t.member_count }} из {{ t.member_limit }}</td>
+          <td>{{ t.members_count }} из {{ t.member_limit }}</td>
           <td class="ui-cell-actions">
             <RouterLink :to="`/teams/${t.id}`" class="ui-btn">Перейти</RouterLink>
             <!-- TODO: редактирование команды — отдельная задача -->
