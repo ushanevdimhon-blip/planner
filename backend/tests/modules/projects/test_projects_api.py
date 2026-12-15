@@ -217,6 +217,15 @@ async def test_get_project_unknown_id_is_404(client_for):
     r = await (await client_for("organizer")).get(f"{API}/projects/999999")
     assert r.status_code == 404
 
+@pytest.mark.parametrize("user_key,role", [
+    ("organizer", "organizer"), ("curator_a", "curator"),
+    ("teamlead_a1", "teamlead"), ("student_a1", "student"),
+])
+async def test_get_project_returns_my_role(client_for, world, user_key, role):
+    r = await (await client_for(user_key)).get(f"{API}/projects/{world.project_a.id}")
+    assert r.status_code == 200
+    assert r.json()["my_role"] == role
+
 
 # ═════════════════════════════════════════════════════════════
 # PATCH /projects/{id} — редактирование

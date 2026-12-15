@@ -42,6 +42,7 @@ class ProjectOut(BaseModel):
     goal: str | None
     organizer_id: int
     curator_id: int | None
+    my_role: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
