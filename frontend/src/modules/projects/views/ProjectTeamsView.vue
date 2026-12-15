@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getProject, getProjectTeams } from '@/modules/projects/api'
+import { ensureUser, roleInProject } from '@/core/roles'
 
 const route = useRoute()
 const id = route.params.id
@@ -13,9 +14,10 @@ const denied = ref(false)
 
 onMounted(async () => {
   try {
-    project.value = await getProject(id)
+    const [p, user] = await Promise.all([getProject(id), ensureUser()])
+    project.value = p
     // Страница только для Организатора и Куратора
-    if (!['organizer', 'curator'].includes(project.value.my_role)) {
+    if (!['organizer', 'curator'].includes(roleInProject(p, user))) {
       denied.value = true
       return
     }
