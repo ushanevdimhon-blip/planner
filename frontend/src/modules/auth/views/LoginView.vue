@@ -1,58 +1,56 @@
 <script setup>
 import { ref, reactive } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { http } from '@/core/http'
+import { loginUser } from '@/modules/auth/api'
+import { useAuthStore } from '@/modules/auth/stores/auth.store'
 
 const router = useRouter()
+const route = useRoute()
+const auth = useAuthStore()
 
-const form = reactive({
-  login: '',
-  password: ''
-})
-
-const errors = reactive({
-  login: false,
-  password: false
-})
-
+const form = reactive({ login: '', password: '' })
+const errors = reactive({ login: false, password: false })
 const error = ref('')
 const sending = ref(false)
 
+// После входа возвращаем туда, откуда пришли (например, на страницу приглашения).
+// Принимаем только путь внутри приложения: «//evil.com» и полные URL отбрасываем.
+function safeRedirect(target) {
+  return typeof target === 'string' && target.startsWith('/') && !target.startsWith('//')
+    ? target
+    : '/'
+}
+
 const submit = async () => {
   error.value = ''
-  errors.login = false
-  errors.password = false
-
-  // Проверка на пустые поля и длину пароля
-  if (!form.login) {
-    errors.login = true
-  }
-
-  if (!form.password) {
-    errors.password = true
-  } else if (form.password.length < 8) {
+  errors.login = !form.login
+  errors.password = !form.password
+  if (form.password && form.password.length < 8) {
     errors.password = true
     error.value = 'Пароль должен содержать минимум 8 символов'
   }
-
-  if (errors.login || errors.password) {
-    return
-  }
+  if (errors.login || errors.password) return
 
   sending.value = true
-
   try {
-    // --- ЗАГЛУШКА (МОК) ПРЯМО ЗДЕСЬ ---
-    await new Promise((r) => setTimeout(r, 700))
+    const data = await loginUser({ login: form.login, password: form.password })
+    auth.setToken(data.access_token)
 
-    if (form.login === 'admin' && form.password === 'password123') {
-      localStorage.setItem('token', 'fake-token-12345')
-      router.push('/') 
-    } else {
-      throw new Error('Неверный логин или пароль')
-    }
-    // ----------------------------------
+    // Профиль нужен для ролей на экранах (бэкенд отдаёт last_name, first_name, role)
+    const me = await http.get('/users/me')
+    auth.setUser({
+      id: me.id,
+      full_name: [me.last_name, me.first_name, me.middle_name].filter(Boolean).join(' '),
+      system_role: me.role, // admin | organizer | curator | customer | student
+    })
+
+    router.replace(safeRedirect(route.query.redirect))
   } catch (err) {
-    error.value = err.message || 'Ошибка подключения к серверу'
+    auth.logout() // если токен уже сохранён, а профиль не загрузился
+    if (err.status === 401) error.value = 'Неверный логин или пароль'
+    else if (err.status) error.value = err.message
+    else error.value = 'Ошибка подключения к серверу'
   } finally {
     sending.value = false
   }
@@ -90,11 +88,8 @@ const submit = async () => {
         {{ sending ? 'Входим...' : 'Войти' }}
       </button>
 
-      <!-- Ссылка на регистрацию (взято из ТЗ) -->
-      <div class="register-link">
-        Нет аккаунта? 
-        <router-link to="/invite/test-token/register">Зарегистрироваться</router-link>
-      </div>
+      <!-- Регистрация только по ссылке-приглашению (№20) -->
+      <p class="register-hint">Доступ к регистрации предоставляется по приглашению организатора</p>
 
     </form>
   </div>
@@ -184,20 +179,10 @@ input.invalid {
   border-color: #e74c3c;
 }
 
-.register-link {
+.register-hint {
+  margin: 10px 0 0;
   text-align: center;
   font-size: 13px;
   color: #888;
-  margin-top: 10px;
-}
-
-.register-link a {
-  color: #5b7fbf;
-  text-decoration: none;
-  font-weight: bold;
-}
-
-.register-link a:hover {
-  text-decoration: underline;
 }
 </style>

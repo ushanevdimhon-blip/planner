@@ -31,6 +31,9 @@ EXPECTED = {
     A.KANBAN_CONFIGURE: {R.CURATOR, R.TEAMLEAD},
     A.PROTOCOL_WRITE: {R.TEAMLEAD},
     A.SUBTASK_TOGGLE: TEAM,
+    Action.PROTOCOL_VIEW: TEAM,
+    Action.ORGANIZATION_CREATE: {R.ADMIN},
+    Action.ORGANIZATION_VIEW: {R.ADMIN, R.ORGANIZER, R.CUSTOMER, R.CURATOR, R.TEAMLEAD, R.STUDENT},
 }
 
 
@@ -44,14 +47,13 @@ def test_role_x_action(role, action):
     assert can(role, action) is (role in EXPECTED[action])
 
 
-def test_admin_only_manages_users():
+def test_admin_manages_users_and_organizations():
     allowed = {a for a in Action if can(Role.ADMIN, a)}
-    assert allowed == {Action.USER_CREATE}
+    assert allowed == {Action.USER_CREATE, Action.ORGANIZATION_CREATE, Action.ORGANIZATION_VIEW}
 
-
-def test_customer_only_schedule():
+def test_customer_limited_actions():
     allowed = {a for a in Action if can(Role.CUSTOMER, a)}
-    assert allowed == {Action.SCHEDULE_VIEW, Action.SCHEDULE_MARK_OWN}
+    assert allowed == {Action.SCHEDULE_VIEW, Action.SCHEDULE_MARK_OWN, Action.ORGANIZATION_VIEW}
 
 
 def test_only_teamlead_writes_protocols():

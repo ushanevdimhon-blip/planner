@@ -3,8 +3,9 @@ import authRoutes from '@/modules/auth/routes'
 import invitationsRoutes from '@/modules/invitations/routes'
 import projectsRoutes from '@/modules/projects/routes'
 import teamsRoutes from '@/modules/teams/routes'
+import scheduleRoutes from '@/modules/schedule/routes'
+import { useAuthStore } from '@/modules/auth/stores/auth.store'
 
-// Каждый модуль отдаёт свой массив маршрутов, здесь они только собираются.
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -12,10 +13,17 @@ const router = createRouter({
     ...invitationsRoutes,
     ...projectsRoutes,
     ...teamsRoutes,
+    ...scheduleRoutes,
     { path: '/:pathMatch(.*)*', redirect: '/login' },
   ],
 })
 
-
+router.beforeEach((to) => {
+  const auth = useAuthStore()
+  // Страницы без meta.public (проекты, расписание, команды) только для вошедших
+  if (!to.meta.public && !auth.isLoggedIn) {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+})
 
 export default router
