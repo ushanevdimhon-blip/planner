@@ -8,6 +8,7 @@ from app.modules.teams import service
 from app.modules.teams.schemas import (
     MemberAdd, MemberOut, MemberRoleIn, TeamCreate, TeamDetailOut, TeamOut, TeamUpdate,
 )
+from app.modules.notifications import service as notification_service
 
 router = APIRouter(tags=["teams"])
 
@@ -46,6 +47,7 @@ async def update_team(team_id: int, data: TeamUpdate, _: TeamOrganizer, db: DbSe
 @router.post("/teams/{team_id}/members", response_model=MemberOut, status_code=status.HTTP_201_CREATED)
 async def add_member(team_id: int, data: MemberAdd, _: MembersEditor, db: DbSession):
     member = await service.add_member(db, team_id, data.user_id)
+    await notification_service.create_notification(db, data.user_id, f'Вас добавили в команду!')
     await db.commit()
     return member
 
@@ -53,6 +55,7 @@ async def add_member(team_id: int, data: MemberAdd, _: MembersEditor, db: DbSess
 @router.delete("/teams/{team_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_member(team_id: int, user_id: int, _: MembersEditor, db: DbSession):
     await service.remove_member(db, team_id, user_id)
+    await notification_service.create_notification(db, user_id, f'Вас исключили из команды.')
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
