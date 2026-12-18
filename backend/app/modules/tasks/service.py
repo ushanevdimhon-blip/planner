@@ -12,6 +12,7 @@ from app.modules.tasks.schemas import (
 )
 from app.modules.teams.models import Team, TeamMember
 from app.modules.users.models import User
+from app.core.permissions import Role, can, Action
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +49,6 @@ async def create_epic(db, team_id: int, data: EpicCreate) -> Epic:
 
 
 async def list_epics(db, team_id: int) -> list[Epic]:
-    await _lock_team(db, team_id)  # не обязательно, но держим консистентно с блокировкой
     rows = await db.scalars(
         select(Epic).where(Epic.team_id == team_id).order_by(Epic.id)
     )
@@ -111,24 +111,23 @@ async def get_task(db, task_id: int) -> Task:
 
 
 async def update_task(db, task: Task, data: TaskPatch, user_id: int, role: Role) -> Task:
-    """Разделяем права на поля: бизнес-поля — Тимлид, ссылки — ответственный."""
     update_data = data.model_dump(exclude_unset=True)
     if not update_data:
-        raise NotFoundError("task not found")  # не должно дойти (валидатор схемы)
+        raise NotFoundError("task not found")
 
     business_keys = set(update_data) & BUSINESS_FIELDS
     material_keys = set(update_data) & MATERIAL_FIELDS
 
-    if business_keys and role is not Role.TEAMLEAD:
+    if business_keys and not can(role, Action.TASK_WRITE):
         raise PermissionDeniedError("only teamlead can edit task fields")
     if material_keys and user_id != task.assignee_id:
         raise PermissionDeniedError("only assignee can edit material links")
 
-    # Смена ответственного — должен быть в команде
+    # Смена ответственного — блокируем команду и проверяем состав
     if "assignee_id" in update_data:
+        team = await _lock_team(db, task.team_id)
         if update_data["assignee_id"] not in await _team_member_ids(db, task.team_id):
             raise NotFoundError("assignee is not a member of the team")
-        # TODO publish(TaskAssigned(...))
 
     for key, value in update_data.items():
         if key == "priority":
