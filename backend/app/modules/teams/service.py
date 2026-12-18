@@ -13,6 +13,9 @@ from app.modules.teams.schemas import (
 )
 from app.modules.users.models import User
 
+from app.core import events
+from app.core.events import MemberAdded, MemberRemoved, RoleChanged
+
 NAME_TAKEN = "team name is already taken in this project"
 NO_SEATS = "no free seats in the team"
 
@@ -149,6 +152,8 @@ async def add_member(db: AsyncSession, team_id: int, user_id: int) -> MemberOut:
             await db.flush()
     except IntegrityError:  # uq_team_members_project_user: параллельное добавление
         raise ConflictError("user is already a member of a team in this project")
+    await events.publish(db, MemberAdded(
+        team_id=team_id, team_name=team.name, user_id=user_id))
     return _member_out(user, "student")
 
 
@@ -165,7 +170,7 @@ async def _open_tasks(db: AsyncSession, team_id: int, user_id: int) -> list[dict
 
 
 async def remove_member(db: AsyncSession, team_id: int, user_id: int) -> None:
-    await _lock_team(db, team_id)
+    team = await _lock_team(db, team_id)
     is_member = await db.scalar(
         select(func.count()).select_from(TeamMember)
         .where(TeamMember.team_id == team_id, TeamMember.user_id == user_id)
@@ -180,10 +185,12 @@ async def remove_member(db: AsyncSession, team_id: int, user_id: int) -> None:
     await db.execute(
         delete(TeamMember).where(TeamMember.team_id == team_id, TeamMember.user_id == user_id)
     )
+    await events.publish(db, MemberRemoved(
+        team_id=team_id, team_name=team.name, user_id=user_id))
 
 
 async def set_member_role(db: AsyncSession, team_id: int, user_id: int, role: str) -> MemberOut:
-    await _lock_team(db, team_id)
+    team = await _lock_team(db, team_id)
     row = (await db.execute(
         select(User, TeamMember)
         .join(TeamMember, TeamMember.user_id == User.id)
@@ -194,4 +201,5 @@ async def set_member_role(db: AsyncSession, team_id: int, user_id: int, role: st
     user, member = row
     member.role = role
     await db.flush()
+    await events.publish(db, RoleChanged(user_id=user_id, team_id=team_id, team_name=team.name, new_role=role))
     return _member_out(user, role)
