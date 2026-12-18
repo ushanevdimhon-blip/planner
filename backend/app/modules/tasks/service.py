@@ -13,7 +13,9 @@ from app.modules.tasks.schemas import (
 from app.modules.teams.models import Team, TeamMember
 from app.modules.users.models import User
 from app.core.permissions import Role, can, Action
-from app.core.events import events, TaskAssigned
+
+from app.core import events
+from app.core.events import TaskAssigned
 
 logger = logging.getLogger(__name__)
 
