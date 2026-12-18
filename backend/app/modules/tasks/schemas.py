@@ -77,6 +77,10 @@ class TaskPatch(BaseModel):
     def _not_empty(self):
         if not self.model_fields_set:
             raise ValueError("nothing to update")
+        # Обязательные поля: null нельзя (очистка запрещена)
+        for f in ("name", "priority", "assignee_id"):
+            if f in self.model_fields_set and getattr(self, f) is None:
+                raise ValueError(f"{f} cannot be null")
         return self
     model_config = ConfigDict(from_attributes=True)
 
@@ -99,13 +103,13 @@ class SubtaskOut(BaseModel):
 
 
 class SubtaskCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=500)
+    name: str = Field(min_length=1, max_length=200)
     _strip = field_validator("name")(_clean)
     model_config = ConfigDict(from_attributes=True)
 
 
 class SubtaskUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=500)
+    name: str | None = Field(default=None, min_length=1, max_length=200)
     @field_validator("name")
     @classmethod
     def _strip(cls, v):
@@ -141,6 +145,7 @@ class TaskOut(BaseModel):
     tags: str | None
     material_links: str | None
     start_date: date | None
+    # deadline хранится как DateTime (полночь), схема принимает date
     deadline: date | None
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
