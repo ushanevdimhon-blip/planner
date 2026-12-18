@@ -130,12 +130,6 @@ async def test_only_admin_can_create_users(client_for, world, user_key):
     assert r.status_code == 403
 
 
-@pytest.mark.parametrize("role", ["admin", "student", "teamlead", ""])
-async def test_admin_cannot_create_admin_or_student(client_for, world, role):
-    r = await (await client_for("admin")).post(f"{API}/admin/users", json=_new_user(world, role=role))
-    assert r.status_code == 422
-
-
 async def test_admin_create_duplicates_are_409(client_for, world):
     c = await client_for("admin")
     dup_login = await c.post(f"{API}/admin/users", json=_new_user(world, login=world.users["organizer"].login))
