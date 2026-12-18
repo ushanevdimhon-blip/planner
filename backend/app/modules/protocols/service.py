@@ -13,6 +13,9 @@ from app.modules.tasks.models import Epic, Task, TaskStatus, TaskPriority
 from app.modules.teams.models import Team, TeamMember
 from app.modules.users.models import User
 
+from app.core import events
+from app.core.events import ProtocolCreated, TaskAssigned
+
 logger = logging.getLogger(__name__)
 
 PROTOCOL_TAG_PREFIX = "из протокола"
@@ -54,6 +57,11 @@ async def create_protocol(
         db.add(participant)
 
     await db.flush()
+
+    await events.publish(db, ProtocolCreated(
+        protocol_id=protocol.id, team_id=team_id, topic=protocol.topic,
+        participant_ids=tuple(data.participant_ids)))
+
     return protocol
 
 
@@ -175,4 +183,11 @@ async def create_task_from_protocol(
     )
     db.add(task)
     await db.flush()
+
+    if task.assignee_id is not None:
+        await events.publish(db, TaskAssigned(
+            task_id=task.id, task_name=task.name, assignee_id=task.assignee_id,
+            protocol_id=protocol_id)
+        )
+
     return task
