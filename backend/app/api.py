@@ -9,6 +9,8 @@ from app.modules.organizations.router import router as organization_router
 from app.modules.protocols.router import router as protocol_router
 from app.modules.schedule.router import router as schedule_router
 from app.modules.tasks.router import router as tasks_router
+from app.modules.notifications.router import router as notification_router
+from app.realtime.router import router as ws_router
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth_router)
@@ -20,3 +22,5 @@ api_router.include_router(organization_router)
 api_router.include_router(protocol_router)
 api_router.include_router(schedule_router)
 api_router.include_router(tasks_router)
+api_router.include_router(notification_router)
+api_router.include_router(ws_router)

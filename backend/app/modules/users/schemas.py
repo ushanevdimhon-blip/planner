@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
-AdminCreatableRole = Literal["organizer", "curator", "customer"]
+AdminCreatableRole = Literal["organizer", "curator", "customer", "student"]
 
 
 def _strip(v):
