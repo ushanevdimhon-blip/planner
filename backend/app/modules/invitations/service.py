@@ -16,6 +16,9 @@ from app.modules.projects.models import Project
 from app.modules.teams.models import Team, TeamMember
 from app.modules.users.models import Organization, Role as RoleRow, User
 
+from app.core import events
+from app.core.events import MemberAdded
+
 
 logger = logging.getLogger(__name__)
 
@@ -210,5 +213,5 @@ async def accept_invite(db: AsyncSession, token: str, user: User) -> TeamMember:
     except IntegrityError:  # тот же пользователь одновременно принял ссылки двух команд проекта
         logger.error("duplicate invite token: %s", token)
         raise ConflictError("user is already a member of a team in this project")
-    # TODO после появления шины событий: publish(MemberAdded(...)) уже после commit в роутере
+    await events.publish(db, MemberAdded(team_id=team_id, user_id=user.id, team_name=team.name))
     return member
