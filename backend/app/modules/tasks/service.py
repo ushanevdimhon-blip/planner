@@ -13,6 +13,7 @@ from app.modules.tasks.schemas import (
 from app.modules.teams.models import Team, TeamMember
 from app.modules.users.models import User
 from app.core.permissions import Role, can, Action
+from app.core.events import events, TaskAssigned
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +100,14 @@ async def create_task(db, team_id: int, data: TaskCreate, assigner_id: int) -> T
     )
     db.add(task)
     await db.flush()
-    # TODO после появления шины событий: publish(TaskAssigned(...)) после commit в роутере
+    
+    await events.publish(db, TaskAssigned(
+        task_id=task.id,
+        task_name=task.name,
+        assignee_id=task.assignee_id,
+        protocol_id=None,  # задача создана напрямую, не из протокола
+    ))
+    
     return task
 
 
@@ -124,6 +132,7 @@ async def update_task(db, task: Task, data: TaskPatch, user_id: int, role: Role)
         raise PermissionDeniedError("only assignee can edit material links")
 
     # Смена ответственного — блокируем команду и проверяем состав
+    old_assignee_id = task.assignee_id 
     if "assignee_id" in update_data:
         team = await _lock_team(db, task.team_id)
         if update_data["assignee_id"] not in await _team_member_ids(db, task.team_id):
@@ -135,6 +144,15 @@ async def update_task(db, task: Task, data: TaskPatch, user_id: int, role: Role)
         else:
             setattr(task, key, value)
     await db.flush()
+    
+    if "assignee_id" in update_data and task.assignee_id != old_assignee_id:
+        await events.publish(db, TaskAssigned(
+            task_id=task.id,
+            task_name=task.name,
+            assignee_id=task.assignee_id,
+            protocol_id=task.protocol_id,
+        ))
+    
     return task
 
 
