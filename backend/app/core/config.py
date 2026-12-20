@@ -1,10 +1,14 @@
 from pathlib import Path
 
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
+ENV_FILES = (BASE_DIR / ".env")
+
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ENV_FILES, extra="ignore")
+
     DATABASE_URL: str
     TEST_DATABASE_URL: str
 
@@ -20,9 +24,6 @@ class Settings(BaseSettings):
     ADMIN_LAST_NAME: str = "Администратор"
     ADMIN_FIRST_NAME: str = "Системный"
     ADMIN_ORGANIZATION: str | None = None
-
-    class Config:
-        env_file = BASE_DIR / ".env"
 
 
 settings = Settings()

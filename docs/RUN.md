@@ -18,11 +18,50 @@
 | Git        | любая                                                                                   | репозиторий                    |
 
 
+## 2. Запуск в Docker (всё сразу)
+
+Из корня репозитория:
+
+```powershell
+docker compose up --build
+```
+
+Откройте http://localhost:8080 и войдите администратором из `.env` (`ADMIN_LOGIN` / `ADMIN_PASSWORD`).
+
+
+| Адрес                 | Что                                                                                                                            |
+|----------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| http://localhost:8080      | приложение (собранный фронтенд на nginx; `/api` и `/ws` проксируются на бэкенд) |
+| http://localhost:8000/docs | Swagger бэкенда                                                                                                            |
+| `localhost:5434`           | PostgreSQL для pgAdmin (логин и пароль из `.env`, БД `planner_db`)                                             |
+
+
+Что происходит при запуске:
+
+1. `db`: PostgreSQL 16, данные в томе `planner_pgdata` (между запусками сохраняются); остальные сервисы ждут его готовности.
+2. `backend`: `entrypoint.sh` применяет миграции, засевает роли (`scripts.seed_roles`), создаёт администратора (`scripts.bootstrap_admin`, идемпотентно) и запускает `uvicorn`. Эталон скрипта лежит в `backend/entrypoint.reference.sh`: сверьте со своим, свой не заменяйте. Важно, чтобы был `--host 0.0.0.0`, иначе сервер не виден снаружи контейнера.
+3. `frontend`: `npm run build` (`VITE_API_URL=/api/v1`, `VITE_USE_MOCK=false`) и nginx, который отдаёт `dist/` и проксирует запросы. Браузер ходит на один адрес, поэтому CORS не нужен.
+
+
+Команды:
+
+```powershell
+docker compose up -d                   # запустить в фоне  
+docker compose logs -f backend         # логи бэкенда  
+docker compose up -d --build backend   # пересобрать бэкенд (frontend для фронтенда)  
+docker compose down                    # остановить (данные БД сохраняются)  
+docker compose down -v                 # остановить и УДАЛИТЬ данные БД
+```
+
+После слияния с основной веткой достаточно `docker compose up -d --build`: миграции применятся при старте. Правки фронтенда и переменных `VITE_*` в Docker видны только после пересборки (`--build`).
+
+## 1. Запуск для разработки
+
 ## 2. Базы данных
 
 Нужны две БД: рабочая и отдельная тестовая. Тесты создают и удаляют в тестовой БД все таблицы, **не указывайте в `TEST_DATABASE_URL` рабочую базу**.
 
-В примере `../backend/.env` рабочая БД на порту 5432, тестовая на 5433. Это либо два экземпляра PostgreSQL, либо одна БД на двух портах. Проще всего второй экземпляр поднять в Docker:
+В примере `../.env` рабочая БД на порту 5432, тестовая на 5433. Это либо два экземпляра PostgreSQL, либо одна БД на двух портах. Проще всего второй экземпляр поднять в Docker:
 
 ```bash
 docker run -d --name planner-test-db -e POSTGRES_PASSWORD=ваш_пароль -e POSTGRES_DB=planner_test_db -p 5433:5432 postgres:16
@@ -49,9 +88,9 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### 3.2. Файл `../backend/.env`
+### 3.2. Файл `../.env`
 
-Создайте `../backend/.env` в корне бэкенда.
+Создайте `../.env` в корне проекта.
 
 ```env
 # Рабочая БД (драйвер asyncpg, как и у тестовой)        
@@ -119,7 +158,7 @@ VITE_API_URL=http://localhost:8000/api
 ## 5. Порядок запуска с нуля
 
 1. Поднять PostgreSQL (рабочую и тестовую БД).
-2. Создать `../backend/.env`.
+2. Создать `../.env`.
 3. `pip install -r requirements.txt`, затем `alembic upgrade head`.
 4. Завести первого администратора (п. 3.5).
 5. `uvicorn app.main:app --reload`.
