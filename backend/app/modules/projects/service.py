@@ -10,6 +10,9 @@ from app.modules.projects.models import Project
 from app.modules.projects.schemas import ProjectCreateIn, ProjectPatchIn
 from app.modules.users.models import User, Role
 
+import app.core.events as events
+from app.core.events import CurationAssigned
+
 logger = logging.getLogger(__name__)
 
 CURATOR_ROLE_NAME = "Куратор"
@@ -48,6 +51,7 @@ async def create_project(
     except IntegrityError:
         logger.error("project creation failed: organizer=%s", organizer_id)
         raise ConflictError("project validation failed")
+    await events.publish(db, CurationAssigned(project_id=project.id, project_name=project.name, user_id=data.curator_id))
     return project
 
 
@@ -78,6 +82,12 @@ async def update_project(
     except IntegrityError:
         logger.error("project update failed: project_id=%s", project.id)
         raise ConflictError("project update failed")
+    if "curator_id" in update_data and update_data["curator_id"] is not None:
+        await events.publish(db, CurationAssigned(
+            project_id=project.id,
+            project_name=project.name,
+            user_id=update_data["curator_id"])
+        )
     return project
 
 

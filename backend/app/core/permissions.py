@@ -42,6 +42,7 @@ class Action(StrEnum):
     INVITE_ACCEPT = "invite:accept"
     WORKSPACE_ENTER = "team:enter_workspace"
     TASK_WRITE = "task:write"
+    TASK_VIEW = "task:view"
     SPRINT_MOVE_TASK = "sprint:move_task"
     SPRINT_CLOSE = "sprint:close"
     KANBAN_MOVE = "kanban:move_card"
@@ -72,6 +73,7 @@ MATRIX: dict[Action, set[Role]] = {
     Action.INVITE_ACCEPT: {R.STUDENT},
     Action.WORKSPACE_ENTER: _TEAM,
     Action.TASK_WRITE: {R.TEAMLEAD},  # большие задачи, задачи, подзадачи: создание и правка
+    Action.TASK_VIEW: _TEAM,
     Action.SPRINT_MOVE_TASK: {R.ORGANIZER, R.CURATOR, R.TEAMLEAD},
     Action.SPRINT_CLOSE: {R.CURATOR, R.TEAMLEAD},
     Action.KANBAN_MOVE: _TEAM,

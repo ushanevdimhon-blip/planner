@@ -15,6 +15,8 @@ from app.modules.notifications.models import NotificationStatus, Notification # 
 from app.modules.schedule.models import Schedule                   # noqa: F401
 from app.modules.protocols.models import Protocol, ProtocolParticipant  # noqa: F401
 
+import app.modules.notifications.subscribers  # noqa: F401  (регистрирует подписчиков событий)
+
 def create_app() -> FastAPI:
     setup_logger()
 

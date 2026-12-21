@@ -4,6 +4,10 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+def _naive(v: datetime | None) -> datetime | None:
+    """Время без часового пояса: Z/+05:00 отбрасываем, часы и минуты не пересчитываем."""
+    return v.replace(tzinfo=None) if v is not None and v.tzinfo else v
+
 def _clean_topic(v: str) -> str:
     """Убирает пробелы по краям, пустая тема → ошибка."""
     v = v.strip()
@@ -29,6 +33,8 @@ class ProtocolCreate(BaseModel):
 
     _strip_topic = field_validator("topic")(_clean_topic)
 
+    _naive_date = field_validator("meeting_date")(_naive)
+
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -45,6 +51,8 @@ class ProtocolUpdate(BaseModel):
     @classmethod
     def _strip(cls, v):
         return None if v is None else _clean_topic(v)
+
+    _naive_date = field_validator("meeting_date")(_naive)
 
     model_config = ConfigDict(from_attributes=True)
 

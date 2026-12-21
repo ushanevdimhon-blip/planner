@@ -1,5 +1,5 @@
 import { ref, onMounted, onUnmounted } from 'vue'
-import { createSocket } from '@/core/ws'
+import { connect, subscribe, unsubscribe, on } from '@/core/ws'
 import { USE_MOCK } from '@/core/config'
 import { api } from '../api'
 import { channel } from '../api/mock'
@@ -73,17 +73,24 @@ export function useKanbanSocket(teamId) {
     }
   }
 
-  let socket = null
+  let offs = []
   const onMock = ({ data }) => data.teamId === String(teamId) && apply(data)
 
   onMounted(async () => {
     if (USE_MOCK) channel.addEventListener('message', onMock)
     else {
-      socket = createSocket(`/ws/teams/${teamId}`, {
-        onMessage: apply,
-        onOpen: (reconnected) => reconnected && reload(), // пока не было связи, события пропущены
-        onStatus: (s) => (online.value = s === 'online'),
-      })
+      // Комната team:{id}; события приходят как {type, data}, общий ws.js отдаёт сюда data
+      const room = `team:${teamId}`
+      connect()
+      subscribe(room)
+      offs = [
+        on('task.updated', (d) => apply({ type: 'task.updated', task: d.task ?? d })),
+        on('task.removed', (d) => apply({ type: 'task.removed', task_id: d.task_id })),
+        on('sprint.changed', () => apply({ type: 'sprint.changed' })),
+        on('settings.changed', (d) => apply({ type: 'settings.changed', fields: d.fields })),
+        on('open', reload), // после обрыва связи события пропущены: перезагружаем доску
+      ]
+      offs.push(() => unsubscribe(room))
     }
     // участники и настройки необязательны: без них доска всё равно открывается
     api.getMembers(teamId).then((m) => (members.value = m)).catch(() => {})
@@ -93,7 +100,7 @@ export function useKanbanSocket(teamId) {
   })
 
   onUnmounted(() => {
-    socket?.close()
+    offs.forEach((off) => off())
     channel.removeEventListener('message', onMock)
   })
 

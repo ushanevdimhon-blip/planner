@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, status
 from app.core.dependencies import DbSession, CurrentUser
 from app.core.exceptions import NotFoundError
-from app.core.permissions import Action, require, require_in, CurrentContext
+from app.core.permissions import Action, require, require_in, CurrentContext, get_effective_role
 from app.core.visibility import visible_projects
 from app.modules.projects import service
 from app.modules.projects.models import Project
@@ -46,13 +46,17 @@ async def list_projects(user: CurrentUser, db: DbSession):
 
 @router.get("/{project_id}", response_model=ProjectOut)
 async def get_project(project_id: int, user: CurrentUser, db: DbSession):
-    """Карточка проекта (проверка видимости)."""
+    """Карточка проекта (проверка видимости) с ролью пользователя в этом проекте."""
     query = visible_projects(user).where(Project.id == project_id)
     result = await db.execute(query)
     project = result.scalar_one_or_none()
     if project is None:
         raise NotFoundError("project not found")
-    return project
+
+    role = await get_effective_role(db, user, project_id=project_id)
+    return ProjectOut.model_validate(project).model_copy(
+        update={"my_role": role.value if role else None}
+    )
 
 
 @router.patch("/{project_id}", response_model=ProjectOut)

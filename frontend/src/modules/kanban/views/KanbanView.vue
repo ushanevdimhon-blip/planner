@@ -74,7 +74,7 @@ async function saveSettings(next) {
 
     <div class="toolbar">
       <div class="buttons">
-        <button v-if="canCreate && sprint" class="ui-btn" @click="dialog = 'task'">Создать задачу</button>
+        <button v-if="canCreate && sprint && USE_MOCK" class="ui-btn" @click="dialog = 'task'">Создать задачу</button>
         <button v-if="canManage" class="ui-btn ui-btn--secondary" @click="dialog = 'settings'">Настроить теги и поля</button>
       </div>
       <label v-if="USE_MOCK" class="ui-muted">
@@ -83,7 +83,6 @@ async function saveSettings(next) {
       </label>
     </div>
 
-    <p v-if="!online" class="ui-muted">Нет связи с сервером, переподключаюсь…</p>
     <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
 
     <div v-if="sprint" class="board">
