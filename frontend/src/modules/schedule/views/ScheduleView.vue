@@ -4,10 +4,6 @@ import { useAuthStore } from '@/modules/auth/stores/auth.store'
 import { getSchedule, saveSlots } from '@/modules/schedule/api'
 import { HOURS, DAY_NAMES, pad, toISODate, startOfWeek, addDays, formatWeekRange } from '@/core/dates'
 
-const ROLE_LABELS = { curator: 'Куратор', customer: 'Заказчик', student: 'Студент' }
-// Кураторы и заказчики идут первыми, затем студенты
-const ROLE_ORDER = { curator: 0, customer: 0, student: 1 }
-
 const auth = useAuthStore()
 const myId = computed(() => auth.user?.id ?? null)
 
@@ -30,8 +26,9 @@ const weekLabel = computed(() => formatWeekRange(weekStart.value))
 const weekDates = computed(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart.value, i)))
 const dayISO = computed(() => toISODate(weekDates.value[dayIndex.value]))
 
+// Закреплённые (кураторы, заказчики и т.п.) идут первыми, остальные следом
 const sortedParticipants = computed(() =>
-  [...participants.value].sort((a, b) => (ROLE_ORDER[a.role] ?? 1) - (ROLE_ORDER[b.role] ?? 1)),
+  [...participants.value].sort((a, b) => Number(b.pinned) - Number(a.pinned)),
 )
 const hasMyRow = computed(() => participants.value.some((p) => p.id === myId.value))
 
@@ -188,7 +185,7 @@ async function save() {
           <tr v-for="p in sortedParticipants" :key="p.id" :class="{ me: p.id === myId }">
             <th class="name-col">
               <span class="pname">{{ p.full_name }}<template v-if="p.id === myId"> (вы)</template></span>
-              <span class="prole">{{ ROLE_LABELS[p.role] }}</span>
+              <span v-if="p.projects.length" class="prole">{{ p.projects.join(', ') }}</span>
             </th>
             <td
               v-for="h in HOURS"

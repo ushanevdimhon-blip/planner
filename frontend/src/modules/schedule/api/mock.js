@@ -5,10 +5,10 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // Только те, кого можно «сыграть» в переключателе ролей, поэтому менять расписание может каждый.
 const PARTICIPANTS = [
-  { id: 10, full_name: 'Смирнова Е.', role: 'curator' },
-  { id: 1, full_name: 'Иванов А.', role: 'student' },
-  { id: 2, full_name: 'Петрова М.', role: 'student' },
-  { id: 3, full_name: 'Козлов Д.', role: 'student' },
+  { id: 10, full_name: 'Смирнова Е.', projects: [], pinned: true },
+  { id: 1, full_name: 'Иванов А.', projects: [], pinned: false },
+  { id: 2, full_name: 'Петрова М.', projects: [], pinned: false },
+  { id: 3, full_name: 'Козлов Д.', projects: [], pinned: false },
 ]
 
 // Отмеченное время хранится в браузере (localStorage), поэтому не пропадает при смене роли

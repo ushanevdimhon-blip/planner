@@ -19,13 +19,21 @@ const NAMES = {
   none: 'Новиков Н.',
 }
 
+const ROLE_NAMES = { organizer: 'Организатор', curator: 'Куратор', student: 'Студент' }
+
+// Формат такой же, как у настоящего GET /users/me
 export async function getMe() {
   await delay(200)
-  const role = getMockUser()
+  const key = getMockUser()
+  const role = key === 'organizer' || key === 'curator' ? key : 'student'
+  const [last_name, first_name] = NAMES[key].split(' ')
   return {
-    id: MOCK_USER_IDS[role],
-    full_name: NAMES[role],
-    system_role: role === 'organizer' || role === 'curator' ? role : 'user',
+    id: MOCK_USER_IDS[key],
+    login: key,
+    last_name,
+    first_name,
+    role,
+    role_name: ROLE_NAMES[role],
   }
 }
 
