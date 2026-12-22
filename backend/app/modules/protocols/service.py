@@ -22,24 +22,25 @@ PROTOCOL_TAG_PREFIX = "из протокола"
 
 
 async def create_protocol(
-    db: AsyncSession, team_id: int, data: ProtocolCreate
+    db: AsyncSession, team_id: int, data: ProtocolCreate, actor_id: int
 ) -> Protocol:
     """Создаёт протокол собрания."""
+    participant_ids = list(dict.fromkeys(data.participant_ids))
     # Проверка, что команда существует
     team = await db.get(Team, team_id)
     if team is None:
         raise NotFoundError("team not found")
 
     # Проверка, что все участники состоят в команде
-    if data.participant_ids:
+    if participant_ids:
         members = await db.scalars(
             select(TeamMember.user_id).where(
                 TeamMember.team_id == team_id,
-                TeamMember.user_id.in_(data.participant_ids),
+                TeamMember.user_id.in_(participant_ids),
             )
         )
         member_ids = set(members.all())
-        invalid = set(data.participant_ids) - member_ids
+        invalid = set(participant_ids) - member_ids
         if invalid:
             raise NotFoundError(f"users {invalid} are not members of team {team_id}")
 
@@ -52,7 +53,7 @@ async def create_protocol(
     await db.flush()
 
     # Добавляем участников
-    for user_id in data.participant_ids:
+    for user_id in participant_ids:
         participant = ProtocolParticipant(user_id=user_id, protocol_id=protocol.id)
         db.add(participant)
 
@@ -60,7 +61,7 @@ async def create_protocol(
 
     await events.publish(db, ProtocolCreated(
         protocol_id=protocol.id, team_id=team_id, topic=protocol.topic,
-        participant_ids=tuple(data.participant_ids)))
+        participant_ids=tuple(participant_ids), actor_id=actor_id))
 
     return protocol
 
@@ -143,7 +144,7 @@ async def get_tasks_count(db: AsyncSession, protocol_id: int) -> int:
 
 
 async def create_task_from_protocol(
-    db: AsyncSession, protocol_id: int, data: TaskFromProtocolCreate
+    db: AsyncSession, protocol_id: int, data: TaskFromProtocolCreate, actor_id: int
 ) -> Task:
     """Создаёт задачу из протокола."""
     protocol = await db.get(Protocol, protocol_id)
@@ -187,7 +188,6 @@ async def create_task_from_protocol(
     if task.assignee_id is not None:
         await events.publish(db, TaskAssigned(
             task_id=task.id, task_name=task.name, assignee_id=task.assignee_id,
-            protocol_id=protocol_id)
-        )
+            actor_id=actor_id, protocol_id=protocol_id))
 
     return task
