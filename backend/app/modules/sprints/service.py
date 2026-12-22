@@ -84,10 +84,10 @@ async def _get_active_sprint_of_team(db, sprint_id: int, team_id: int) -> Sprint
 
 
 async def move_tasks_to_sprint(
-    db: AsyncSession, sprint_id: int, team_id: int, task_ids: list[int]
+    db: AsyncSession, sprint_id: int, team_id: int, task_ids: list[int], actor_id: int
 ) -> list[Task]:
     """Пакетный перенос задач в активный спринт. NEW -> PLANNED (CHECK-ограничение)."""
-    await _get_active_sprint_of_team(db, sprint_id, team_id)
+    sprint = await _get_active_sprint_of_team(db, sprint_id, team_id)
 
     tasks = (await db.scalars(
         select(Task).where(
@@ -113,10 +113,8 @@ async def move_tasks_to_sprint(
 
     from app.core.events import publish, TasksMovedToSprint
     await publish(db, TasksMovedToSprint(
-        sprint_id=sprint_id,
-        team_id=team_id,
-        task_ids=tuple(t.id for t in tasks),
-    ))
+        sprint_id=sprint_id, team_id=team_id, sprint_name=sprint.name,
+        items=tuple((t.assignee_id, t.name) for t in tasks), actor_id=actor_id))
 
     return list(tasks)
 

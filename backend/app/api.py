@@ -12,6 +12,7 @@ from app.modules.tasks.router import router as tasks_router
 from app.modules.notifications.router import router as notification_router
 from app.realtime.router import router as ws_router
 from app.modules.sprints.router import router as sprint_router
+from app.modules.kanban.router import router as kanban_router
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth_router)
@@ -26,3 +27,4 @@ api_router.include_router(tasks_router)
 api_router.include_router(notification_router)
 api_router.include_router(ws_router)
 api_router.include_router(sprint_router)
+api_router.include_router(kanban_router)

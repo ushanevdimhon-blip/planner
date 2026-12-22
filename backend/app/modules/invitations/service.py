@@ -213,5 +213,5 @@ async def accept_invite(db: AsyncSession, token: str, user: User) -> TeamMember:
     except IntegrityError:  # тот же пользователь одновременно принял ссылки двух команд проекта
         logger.error("duplicate invite token: %s", token)
         raise ConflictError("user is already a member of a team in this project")
-    await events.publish(db, MemberAdded(team_id=team_id, user_id=user.id, team_name=team.name))
+    await events.publish(db, MemberAdded(team_id=team_id, user_id=user.id, team_name=team.name, actor_id=user.id))
     return member
