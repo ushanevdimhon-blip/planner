@@ -90,7 +90,7 @@ async def move_tasks_to_sprint(
     sprint_id: int, data: SprintTasksMoveIn, ctx: SprintMover, db: DbSession
 ):
     """Пакетный перенос задач в активный спринт. NEW → PLANNED."""
-    await service.move_tasks_to_sprint(db, sprint_id, ctx.team_id, data.task_ids)
+    await service.move_tasks_to_sprint(db, sprint_id, ctx.team_id, data.task_ids, ctx.user.id)
     await db.commit()
 
 
