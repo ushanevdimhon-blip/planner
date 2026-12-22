@@ -33,7 +33,7 @@ async def create_project(
 ) -> Project:
     """Создаёт проект. Проверяет куратора если указан."""
     if data.curator_id is not None:
-        await _validate_curator(db, data.curator_id)
+        actor = await _validate_curator(db, data.curator_id)
 
     project = Project(
         organizer_id=organizer_id,
@@ -51,7 +51,10 @@ async def create_project(
     except IntegrityError:
         logger.error("project creation failed: organizer=%s", organizer_id)
         raise ConflictError("project validation failed")
-    await events.publish(db, CurationAssigned(project_id=project.id, project_name=project.name, user_id=data.curator_id))
+    if project.curator_id is not None:
+        await events.publish(db, CurationAssigned(
+            project_id=project.id, project_name=project.name,
+            user_id=project.curator_id, actor_id=actor.id))
     return project
 
 
