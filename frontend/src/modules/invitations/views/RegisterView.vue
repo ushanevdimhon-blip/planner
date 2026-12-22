@@ -1,9 +1,15 @@
 <script setup>
-import { reactive, ref, onMounted } from 'vue'
+import { reactive, ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getOrganizations } from '@/modules/organizations/api'
-import { registerByInvite } from '@/modules/invitations/api'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
+
+import {
+  getInvite,
+  registerByInvite,
+  inviteStateMessage,
+  inviteErrorMessage
+} from '@/modules/invitations/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -11,63 +17,104 @@ const auth = useAuthStore()
 const token = route.params.token
 
 const form = reactive({
-  full_name: '',
+  last_name: '',
+  first_name: '',
+  middle_name: '',
   phone: '',
   email: '',
   organization_id: null,
   login: '',
-  password: '',
-})
-
-const errors = reactive({
-  full_name: false,
-  email: false,
-  organization_id: false,
-  login: false,
-  password: false,
+  password: ''
 })
 
 const organizations = ref([])
+const invite = ref(null)
 const loading = ref(true)
 const sending = ref(false)
 const error = ref('')
 
+const isActive = computed(
+  () => invite.value?.state === 'active'
+)
+
+const loginTo = {
+  path: '/login',
+  query: {
+    redirect: `/invite/${token}`
+  }
+}
+
 onMounted(async () => {
   try {
-    organizations.value = await getOrganizations()
+    invite.value = await getInvite(token)
+
+    if (!isActive.value) {
+      error.value = inviteStateMessage(invite.value.state)
+      return
+    }
+
+    if (!auth.isLoggedIn) {
+      organizations.value = await getOrganizations()
+    }
   } catch (e) {
-    error.value = 'Не удалось загрузить список организаций'
+    error.value = inviteErrorMessage(e)
   } finally {
     loading.value = false
   }
 })
 
 async function submit() {
+  if (
+    !isActive.value ||
+    sending.value ||
+    auth.isLoggedIn
+  ) return
+
   error.value = ''
 
-  errors.full_name = !form.full_name
-  errors.email = !form.email
-  errors.organization_id = !form.organization_id
-  errors.login = !form.login
-  errors.password = form.password.length < 8
-
-  if (errors.full_name || errors.email || errors.organization_id || errors.login) {
-    error.value = 'Заполните выделенные поля'
+  if (
+    !form.last_name.trim() ||
+    !form.first_name.trim() ||
+    !form.email.trim() ||
+    !form.organization_id ||
+    form.login.trim().length < 3
+  ) {
+    error.value = 'Заполните все обязательные поля.'
     return
   }
-  if (errors.password) {
-    error.value = 'Пароль должен быть не короче 8 символов'
+
+  if (form.password.length < 8) {
+    error.value = 'Пароль должен содержать не менее 8 символов.'
     return
   }
 
   sending.value = true
+
   try {
-    const res = await registerByInvite(token, { ...form })
-    // Бэкенд сразу возвращает токен: сохраняем и возвращаемся на страницу приглашения
-    if (res?.access_token) auth.setToken(res.access_token)
-    router.replace(`/invite/${token}`)
+    const payload = {
+      last_name: form.last_name.trim(),
+      first_name: form.first_name.trim(),
+      middle_name: form.middle_name.trim() || null,
+      phone: form.phone.trim() || null,
+      email: form.email.trim(),
+      organization_id: Number(form.organization_id),
+      login: form.login.trim(),
+      password: form.password
+    }
+
+    const result = await registerByInvite(token, payload)
+
+    if (!result?.access_token) {
+      throw new Error('Сервер не вернул токен авторизации.')
+    }
+
+    auth.setUser(null)
+    auth.setToken(result.access_token)
+
+    // После регистрации нужно отдельно принять приглашение
+    await router.replace(`/invite/${token}`)
   } catch (e) {
-    error.value = e.message
+    error.value = inviteErrorMessage(e)
   } finally {
     sending.value = false
   }
@@ -75,114 +122,244 @@ async function submit() {
 </script>
 
 <template>
-  <header class="card-header">Планировщик ПП</header>
-  <div class="card">
+  <header class="card-header">
+    Планировщик ПП
+  </header>
 
-    <form class="card-body" @submit.prevent="submit">
+  <div class="page-wrapper">
+    <div class="card">
       <h1>Регистрация по приглашению</h1>
 
-      <label class="field">
-        <span>ФИО</span>
-        <input v-model="form.full_name" type="text"
-          :class="{ invalid: errors.full_name }"
-          @input="errors.full_name = false" />
-      </label>
-
-      <div class="row">
-        <label class="field">
-          <span>Телефон</span>
-          <input v-model="form.phone" type="tel" placeholder="+7 900 000-00-00" />
-        </label>
-        <label class="field">
-          <span>Почта</span>
-          <input v-model="form.email" type="email" placeholder="name@mail.ru"
-            :class="{ invalid: errors.email }"
-            @input="errors.email = false" />
-        </label>
-      </div>
-
-      <label class="field">
-        <span>Организация</span>
-        <select v-model="form.organization_id" :disabled="loading"
-          :class="{ invalid: errors.organization_id }"
-          @change="errors.organization_id = false">
-          <option :value="null" disabled>
-            {{ loading ? 'Загрузка...' : 'Выберите организацию из списка' }}
-          </option>
-          <option v-for="o in organizations" :key="o.id" :value="o.id">
-            {{ o.name }}
-          </option>
-        </select>
-      </label>
-
-      <div class="row">
-        <label class="field">
-          <span>Логин</span>
-          <input v-model="form.login" type="text"
-            :class="{ invalid: errors.login }"
-            @input="errors.login = false" />
-        </label>
-        <label class="field">
-          <span>Пароль</span>
-          <input v-model="form.password" type="password" placeholder="••••••••"
-            :class="{ invalid: errors.password }"
-            @input="errors.password = false" />
-        </label>
-      </div>
-
-      <p v-if="error" class="error">{{ error }}</p>
-
-      <button type="submit" :disabled="sending">
-        {{ sending ? 'Отправляем...' : 'Зарегистрироваться' }}
-      </button>
-
-      <p class="switch">
-        Уже есть аккаунт? <RouterLink :to="{ path: '/login', query: { redirect: `/invite/${token}` } }">Войти</RouterLink>
+      <p v-if="loading" class="muted">
+        Загрузка...
       </p>
 
-    </form>
+      <template v-else>
+        <p v-if="invite" class="subtitle">
+          {{ invite.project_name }} · {{ invite.team_name }}
+        </p>
+
+        <template v-if="auth.isLoggedIn && isActive">
+          <p>Вы уже вошли в систему.</p>
+
+          <RouterLink
+            :to="`/invite/${token}`"
+            class="back-link"
+          >
+            Вернуться к приглашению
+          </RouterLink>
+        </template>
+
+        <form
+          v-else-if="isActive && organizations.length"
+          class="card-body"
+          @submit.prevent="submit"
+        >
+          <div class="row">
+            <label class="field">
+              <span>Фамилия *</span>
+
+              <input
+                v-model="form.last_name"
+                type="text"
+                maxlength="50"
+                required
+                autocomplete="family-name"
+              />
+            </label>
+
+            <label class="field">
+              <span>Имя *</span>
+
+              <input
+                v-model="form.first_name"
+                type="text"
+                maxlength="50"
+                required
+                autocomplete="given-name"
+              />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Отчество</span>
+
+            <input
+              v-model="form.middle_name"
+              type="text"
+              maxlength="50"
+            />
+          </label>
+
+          <div class="row">
+            <label class="field">
+              <span>Телефон</span>
+
+              <input
+                v-model="form.phone"
+                type="tel"
+                maxlength="20"
+                placeholder="+7 900 000-00-00"
+                autocomplete="tel"
+              />
+            </label>
+
+            <label class="field">
+              <span>Почта *</span>
+
+              <input
+                v-model="form.email"
+                type="email"
+                maxlength="100"
+                required
+                placeholder="name@example.com"
+                autocomplete="email"
+              />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Организация *</span>
+
+            <select
+              v-model="form.organization_id"
+              required
+            >
+              <option :value="null" disabled>
+                Выберите организацию
+              </option>
+
+              <option
+                v-for="o in organizations"
+                :key="o.id"
+                :value="o.id"
+              >
+                {{ o.name }}
+              </option>
+            </select>
+          </label>
+
+          <div class="row">
+            <label class="field">
+              <span>Логин *</span>
+
+              <input
+                v-model="form.login"
+                type="text"
+                minlength="3"
+                maxlength="50"
+                autocomplete="username"
+                required
+              />
+            </label>
+
+            <label class="field">
+              <span>Пароль *</span>
+
+              <input
+                v-model="form.password"
+                type="password"
+                minlength="8"
+                maxlength="128"
+                autocomplete="new-password"
+                required
+              />
+            </label>
+          </div>
+
+          <p class="hint">
+            Пароль должен содержать не менее 8 символов.
+          </p>
+
+          <button
+            type="submit"
+            :disabled="sending"
+          >
+            {{ sending ? 'Регистрация...' : 'Зарегистрироваться' }}
+          </button>
+
+          <p class="switch">
+            Уже есть аккаунт?
+            <RouterLink :to="loginTo">
+              Войти
+            </RouterLink>
+          </p>
+        </form>
+
+        <p
+          v-else-if="isActive && !organizations.length && !error"
+          class="error"
+        >
+          Нет доступных организаций для регистрации.
+        </p>
+
+        <p v-if="error" class="error">
+          {{ error }}
+        </p>
+
+        <RouterLink
+          v-if="!isActive"
+          :to="`/invite/${token}`"
+          class="back-link"
+        >
+          К приглашению
+        </RouterLink>
+      </template>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .card-header {
-  width: 100%;
-  padding: 10px 20px;
-  background-color: #5b7fbf;
-  color: #000;
+  padding: 14px 24px;
+  background: #536B43;
+  color: #fff;
   font-size: 16px;
   font-weight: bold;
 }
 
+.page-wrapper {
+  min-height: calc(100vh - 50px);
+  padding: 40px 20px;
+  background: #F5EBDD;
+  box-sizing: border-box;
+}
+
 .card {
-  width: 50%;
-  max-width: 1000px;
-  min-height: 470px;
-  margin: 50px auto;
-  display: flex;
-  border: 1px solid #888;
-  background: #121212;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 30px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  color: #333;
+  box-sizing: border-box;
 }
 
 .card-body {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 12px;
-  padding: 20px 40px 24px;
+  gap: 16px;
 }
 
 h1 {
-  margin: 0 0 2px;
-  font-size: 20px;
-  color: #ffffff;
+  margin: 0 0 15px;
+  font-size: 22px;
+  color: #536B43;
+}
+
+.subtitle {
+  margin-bottom: 24px;
+  color: #777;
+  font-size: 14px;
 }
 
 .row {
   display: flex;
-  gap: 12px;
+  gap: 16px;
 }
+
 .row .field {
   flex: 1;
   min-width: 0;
@@ -191,47 +368,61 @@ h1 {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
 }
 
 input,
 select {
   width: 100%;
-  padding: 8px 10px;
+  padding: 10px;
   font-size: 14px;
-  color: #eee;
-  background: #121212;
-  border: 1px solid #888;
+  color: #333;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  box-sizing: border-box;
 }
-input::placeholder {
-  color: #666;
+
+input:focus,
+select:focus {
+  outline: none;
+  border-color: #6FBF3E;
 }
 
 button {
-  margin-top: 4px;
-  padding: 10px;
-  font-size: 15px;
+  padding: 12px;
+  font-size: 14px;
   font-weight: bold;
-  color: #ccc;
-  background: #1f2937;
-  border: 1px solid #5b7fbf;
-  border-radius: 8px;
+  color: #fff;
+  background: #6FBF3E;
+  border: none;
+  border-radius: 6px;
   cursor: pointer;
 }
+
 button:disabled {
   opacity: 0.6;
-  cursor: default;
+  cursor: not-allowed;
 }
 
 .error {
-  margin: 0;
-  color: #e74c3c;
+  margin-top: 16px;
+  padding: 12px;
+  color: #c0392b;
+  background: #fff3f1;
+  border: 1px solid #e2b3ad;
+  border-radius: 4px;
+  white-space: pre-line;
 }
 
-input.invalid,
-select.invalid {
-  border-color: #e74c3c;
+.hint,
+.muted {
+  margin: 0;
+  color: #888;
+  font-size: 13px;
 }
 
 .switch {
@@ -240,10 +431,21 @@ select.invalid {
   font-size: 13px;
   color: #888;
 }
-.switch a {
-  color: #5b7fbf;
+
+.switch a,
+.back-link {
+  color: #536B43;
   font-weight: bold;
   text-decoration: none;
 }
 
+@media (max-width: 600px) {
+  .row {
+    flex-direction: column;
+  }
+
+  .card {
+    padding: 20px;
+  }
+}
 </style>
