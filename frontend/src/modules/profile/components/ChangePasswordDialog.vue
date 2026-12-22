@@ -1,7 +1,8 @@
 <script setup>
 import { reactive, ref } from 'vue'
+import { http } from '@/core/http'
 
-const emit = defineEmits(['close', 'submit'])
+const emit = defineEmits(['close', 'success'])
 
 const form = reactive({
   current_password: '',
@@ -18,42 +19,60 @@ const errors = reactive({
 
 const sending = ref(false)
 
-const validate = () => {
-  errors.current_password = !form.current_password ? 'Введите текущий пароль' : ''
+function validate() {
+  errors.current_password = !form.current_password
+    ? 'Введите текущий пароль'
+    : ''
+
   errors.new_password = !form.new_password
     ? 'Введите новый пароль'
     : form.new_password.length < 8
       ? 'Пароль должен быть не короче 8 символов'
       : ''
+
   errors.confirm_password = !form.confirm_password
     ? 'Повторите новый пароль'
     : form.confirm_password !== form.new_password
       ? 'Пароли не совпадают'
       : ''
+
   errors.common = ''
 
-  return !errors.current_password && !errors.new_password && !errors.confirm_password
+  return (
+    !errors.current_password &&
+    !errors.new_password &&
+    !errors.confirm_password
+  )
 }
 
-const handleSubmit = async () => {
-  if (!validate()) return
+async function handleSubmit() {
+  if (sending.value || !validate()) return
+
   sending.value = true
+
   try {
-    await emit('submit', {
+    await http.post('/auth/change-password', {
       current_password: form.current_password,
       new_password: form.new_password
     })
+
+    emit('success')
   } catch (e) {
     errors.common = e.message || 'Не удалось сменить пароль'
   } finally {
     sending.value = false
   }
 }
+
+function closeDialog() {
+  if (!sending.value) emit('close')
+}
 </script>
 
 <template>
-  <div class="modal-overlay" @click.self="emit('close')">
+  <div class="modal-overlay" @click.self="closeDialog">
     <div class="modal-card">
+
       <h3>Смена пароля</h3>
 
       <label class="field">
@@ -61,10 +80,13 @@ const handleSubmit = async () => {
         <input
           v-model="form.current_password"
           type="password"
+          autocomplete="current-password"
           placeholder="••••••••"
           :class="{ invalid: errors.current_password }"
         />
-        <small v-if="errors.current_password" class="error">{{ errors.current_password }}</small>
+        <small v-if="errors.current_password" class="error">
+          {{ errors.current_password }}
+        </small>
       </label>
 
       <label class="field">
@@ -72,10 +94,13 @@ const handleSubmit = async () => {
         <input
           v-model="form.new_password"
           type="password"
+          autocomplete="new-password"
           placeholder="Минимум 8 символов"
           :class="{ invalid: errors.new_password }"
         />
-        <small v-if="errors.new_password" class="error">{{ errors.new_password }}</small>
+        <small v-if="errors.new_password" class="error">
+          {{ errors.new_password }}
+        </small>
       </label>
 
       <label class="field">
@@ -83,19 +108,39 @@ const handleSubmit = async () => {
         <input
           v-model="form.confirm_password"
           type="password"
+          autocomplete="new-password"
           placeholder="••••••••"
           :class="{ invalid: errors.confirm_password }"
         />
-        <small v-if="errors.confirm_password" class="error">{{ errors.confirm_password }}</small>
+        <small v-if="errors.confirm_password" class="error">
+          {{ errors.confirm_password }}
+        </small>
       </label>
 
-      <p v-if="errors.common" class="error">{{ errors.common }}</p>
+      <p v-if="errors.common" class="error">
+        {{ errors.common }}
+      </p>
 
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" @click="emit('close')">Отмена</button>
-        <button type="button" class="btn-primary" :disabled="sending" @click="handleSubmit">
+
+        <button
+          type="button"
+          class="btn-secondary"
+          :disabled="sending"
+          @click="closeDialog"
+        >
+          Отмена
+        </button>
+
+        <button
+          type="button"
+          class="btn-primary"
+          :disabled="sending"
+          @click="handleSubmit"
+        >
           {{ sending ? 'Сохраняем...' : 'Сменить пароль' }}
         </button>
+
       </div>
     </div>
   </div>
@@ -179,6 +224,12 @@ input.invalid {
   color: #536B43;
   border: 1px solid #536B43;
   border-radius: 6px;
+  font-weight: bold;
   cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 </style>
