@@ -1,8 +1,3 @@
-const canAccessTeam = (teamId) => {
-    if (teamId === '3' || teamId === 3) return false
-    return true
-}
-
 export default [{
         path: '/projects/:projectId/teams/new',
         component: () =>
@@ -25,13 +20,6 @@ export default [{
         path: '/teams/:id(\\d+)',
         component: () =>
             import ('@/layouts/AppLayout.vue'),
-        beforeEnter: (to, from, next) => {
-            if (canAccessTeam(to.params.id)) next()
-            else {
-                alert('У вас нет доступа к этой команде!')
-                next('/projects')
-            }
-        },
         children: [{
             path: '',
             name: 'team',

@@ -1,129 +1,295 @@
 <script setup>
-import { reactive, ref, onMounted } from 'vue'
+import { reactive, ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
+import { http } from '@/core/http'
 import ChangePasswordDialog from '../components/ChangePasswordDialog.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
 
 const form = reactive({
-  full_name: 'Иванов Алексей',
-  email: 'ivanov@mail.ru',
-  phone: '+7 900 000-00-00',
-  organization: 'НИУ ВШЭ'
+  last_name: '',
+  first_name: '',
+  middle_name: '',
+  email: '',
+  phone: '',
+  organization_id: null
 })
 
-const isPasswordDialogOpen = ref(false)
+const organizations = ref([])
+const currentOrganization = ref(null)
+
+const loading = ref(true)
+const loaded = ref(false)
 const saving = ref(false)
 const message = ref('')
 const error = ref('')
+const organizationError = ref('')
+const isPasswordDialogOpen = ref(false)
 
-onMounted(() => {
-  // Если в auth.store уже есть пользователь — подставим его данные
-  const u = auth.user
-  if (u) {
-    form.full_name = [u.last_name, u.first_name].filter(Boolean).join(' ') || form.full_name
-    form.email = u.email || form.email
-    form.phone = u.phone || form.phone
-    form.organization = u.organization || form.organization
+const fullName = computed(() =>
+  [form.last_name, form.first_name, form.middle_name]
+    .filter(Boolean)
+    .join(' ')
+)
+
+const organizationOptions = computed(() => {
+  const items = [...organizations.value]
+
+  if (
+    currentOrganization.value &&
+    !items.some(org => org.id === currentOrganization.value.id)
+  ) {
+    items.push(currentOrganization.value)
+  }
+
+  return items
+})
+
+const organizationName = computed(() =>
+  organizationOptions.value.find(
+    org => org.id === form.organization_id
+  )?.name || 'Организация не указана'
+)
+
+function applyProfile(user) {
+  form.last_name = user.last_name ?? ''
+  form.first_name = user.first_name ?? ''
+  form.middle_name = user.middle_name ?? ''
+  form.email = user.email ?? ''
+  form.phone = user.phone ?? ''
+  form.organization_id = user.organization?.id ?? null
+
+  currentOrganization.value = user.organization
+
+  auth.setUser(user)
+}
+
+onMounted(async () => {
+  try {
+    const [profileResult, organizationsResult] =
+      await Promise.allSettled([
+        http.get('/users/me'),
+        http.get('/organizations')
+      ])
+
+    if (profileResult.status === 'fulfilled') {
+      applyProfile(profileResult.value)
+      loaded.value = true
+    } else {
+      error.value = profileResult.reason?.message
+        || 'Не удалось загрузить профиль'
+    }
+
+    if (organizationsResult.status === 'fulfilled') {
+      organizations.value = organizationsResult.value
+    } else {
+      organizationError.value =
+        'Не удалось загрузить список организаций'
+    }
+  } finally {
+    loading.value = false
   }
 })
 
-const saveProfile = async () => {
+async function saveProfile() {
+  if (saving.value || !loaded.value) return
+
   error.value = ''
   message.value = ''
   saving.value = true
+
   try {
-    // Заглушка сохранения (потом заменишь на API PATCH /users/me)
-    await new Promise((r) => setTimeout(r, 400))
+    const payload = {
+      last_name: form.last_name.trim(),
+      first_name: form.first_name.trim(),
+      middle_name: form.middle_name.trim() || null,
+      email: form.email.trim(),
+      phone: form.phone.trim() || null
+    }
+
+    if (
+      form.organization_id !== null &&
+      form.organization_id !== currentOrganization.value?.id
+    ) {
+      payload.organization_id = form.organization_id
+    }
+
+    const updatedUser = await http.patch('/users/me', payload)
+
+    applyProfile(updatedUser)
     message.value = 'Профиль сохранён'
   } catch (e) {
-    error.value = 'Ошибка сохранения профиля'
+    error.value = e.message || 'Ошибка сохранения профиля'
   } finally {
     saving.value = false
   }
 }
 
-const handleChangePassword = async (payload) => {
-  // Заглушка смены пароля (потом заменишь на POST /api/v1/auth/change-password)
-  await new Promise((r) => setTimeout(r, 500))
-
-  if (payload.current_password !== 'password123') {
-    throw new Error('Неверный текущий пароль')
-  }
+function handlePasswordChanged() {
   isPasswordDialogOpen.value = false
+  error.value = ''
   message.value = 'Пароль успешно изменён'
 }
 
-const logout = () => {
-  localStorage.removeItem('token')
-  if (auth.setUser) auth.setUser(null)
-  router.push('/login')
+function logout() {
+  auth.logout()
+  router.replace('/login')
 }
 </script>
 
 <template>
   <div class="profile-wrapper">
     <div class="profile-container">
+
       <div class="top-row">
         <router-link to="/" class="back-btn">← Назад</router-link>
         <h1 class="page-title">Профиль</h1>
       </div>
 
-      <div class="profile-header">
-        <div class="avatar">Фото</div>
-        <div class="user-summary">
-          <h2>{{ form.full_name || 'Пользователь' }}</h2>
-          <p class="meta">{{ form.email }} · {{ form.organization }}</p>
+      <p v-if="loading">Загрузка профиля...</p>
+
+      <template v-else-if="loaded">
+
+        <div class="profile-header">
+          <div class="avatar">Фото</div>
+
+          <div class="user-summary">
+            <h2>{{ fullName || 'Пользователь' }}</h2>
+            <p class="meta">
+              {{ form.email }} · {{ organizationName }}
+            </p>
+          </div>
         </div>
-      </div>
 
-      <div class="form-grid">
-        <label class="field">
-          <span>ФИО</span>
-          <input v-model="form.full_name" type="text" />
-        </label>
+        <form @submit.prevent="saveProfile">
+          <div class="form-grid">
 
-        <label class="field">
-          <span>Почта</span>
-          <input v-model="form.email" type="email" />
-        </label>
+            <label class="field">
+              <span>Фамилия</span>
+              <input
+                v-model="form.last_name"
+                type="text"
+                maxlength="50"
+                required
+              />
+            </label>
 
-        <label class="field">
-          <span>Телефон</span>
-          <input v-model="form.phone" type="tel" />
-        </label>
+            <label class="field">
+              <span>Имя</span>
+              <input
+                v-model="form.first_name"
+                type="text"
+                maxlength="50"
+                required
+              />
+            </label>
 
-        <label class="field">
-          <span>Организация</span>
-          <input v-model="form.organization" type="text" />
-        </label>
-      </div>
+            <label class="field">
+              <span>Отчество</span>
+              <input
+                v-model="form.middle_name"
+                type="text"
+                maxlength="50"
+              />
+            </label>
 
-      <p v-if="error" class="error">{{ error }}</p>
-      <p v-if="message" class="ok">{{ message }}</p>
+            <label class="field">
+              <span>Почта</span>
+              <input
+                v-model="form.email"
+                type="email"
+                maxlength="100"
+                required
+              />
+            </label>
 
-      <div class="actions-row">
-        <button class="btn-primary" :disabled="saving" @click="saveProfile">
-          {{ saving ? 'Сохраняем...' : 'Сохранить' }}
+            <label class="field">
+              <span>Телефон</span>
+              <input
+                v-model="form.phone"
+                type="tel"
+                maxlength="20"
+              />
+            </label>
+
+            <label class="field">
+              <span>Организация</span>
+
+              <select
+                v-model="form.organization_id"
+                :disabled="!!organizationError"
+              >
+                <option :value="null" disabled>
+                  Выберите организацию
+                </option>
+
+                <option
+                  v-for="org in organizationOptions"
+                  :key="org.id"
+                  :value="org.id"
+                >
+                  {{ org.name }}
+                </option>
+              </select>
+
+              <small v-if="organizationError" class="error">
+                {{ organizationError }}
+              </small>
+            </label>
+
+          </div>
+
+          <p v-if="error" class="error">{{ error }}</p>
+          <p v-if="message" class="ok">{{ message }}</p>
+
+          <div class="actions-row">
+
+            <button
+              type="submit"
+              class="btn-primary"
+              :disabled="saving"
+            >
+              {{ saving ? 'Сохраняем...' : 'Сохранить' }}
+            </button>
+
+            <div class="right-actions">
+              <button
+                type="button"
+                class="btn-secondary"
+                @click="isPasswordDialogOpen = true"
+              >
+                Сменить пароль
+              </button>
+
+              <button
+                type="button"
+                class="btn-logout"
+                @click="logout"
+              >
+                Выйти
+              </button>
+            </div>
+
+          </div>
+        </form>
+
+      </template>
+
+      <template v-else>
+        <p class="error">{{ error }}</p>
+        <button class="btn-logout" @click="logout">
+          Выйти
         </button>
+      </template>
 
-        <div class="right-actions">
-          <button class="btn-secondary" @click="isPasswordDialogOpen = true">
-            Сменить пароль
-          </button>
-          <button class="btn-logout" @click="logout">
-            Выйти
-          </button>
-        </div>
-      </div>
     </div>
 
     <ChangePasswordDialog
       v-if="isPasswordDialogOpen"
       @close="isPasswordDialogOpen = false"
-      @submit="handleChangePassword"
+      @success="handlePasswordChanged"
     />
   </div>
 </template>
@@ -212,7 +378,8 @@ const logout = () => {
   font-weight: 500;
 }
 
-input {
+input,
+select {
   padding: 10px;
   border: 1px solid #ccc;
   border-radius: 4px;
@@ -242,6 +409,11 @@ input {
   cursor: pointer;
 }
 
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .btn-secondary {
   padding: 12px 20px;
   background: transparent;
@@ -262,6 +434,11 @@ input {
   cursor: pointer;
 }
 
-.error { color: #e74c3c; }
-.ok { color: #2e7d32; }
+.error {
+  color: #e74c3c;
+}
+
+.ok {
+  color: #2e7d32;
+}
 </style>
