@@ -116,9 +116,7 @@ async def move_tasks_to_sprint(
         sprint_id=sprint_id,
         team_id=team_id,
         sprint_name=sprint.name,
-        participant_ids=tuple(t.assignee_id for t in tasks),
-        tasks_ids=tuple(t.id for t in tasks),
-        tasks_names=tuple(t.name for t in tasks),
+        items=tuple((t.assignee_id, t.name) for t in tasks),
     ))
 
     return list(tasks)

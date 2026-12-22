@@ -18,6 +18,7 @@ TEMPLATES = {
     "curator_assigned": "Вас назначили куратором проекта «{project_name}»",
     "role_changed": "Вам изменили роль на «{new_role}» в команде «{team_name}»",
     "tasks_moved_to_sprint": "Задача «{task_name}» перенесена в спринт «{sprint_name}»",
+    "tasks_moved_to_sprint_many": "В спринт «{sprint_name}» перенесено ваших задач: {count}",
 }
 
 
@@ -57,12 +58,18 @@ async def on_curator_assigned(db: AsyncSession, e: CurationAssigned) -> None:
 
 
 @subscribe(RoleChanged)
-async def on_curator_assigned(db: AsyncSession, e: RoleChanged) -> None:
+async def on_role_changed(db: AsyncSession, e: RoleChanged) -> None:
     await _notify(db, e.user_id, TEMPLATES["role_changed"].format(team_name=e.team_name, new_role=e.new_role))
 
 
 @subscribe(TasksMovedToSprint)
 async def on_tasks_moved_to_sprint(db: AsyncSession, e: TasksMovedToSprint) -> None:
-    for user_id in dict.fromkeys(e.participant_ids):
-        for task_name in dict.fromkeys(e.tasks_names):
-            await _notify(db, user_id, TEMPLATES["tasks_moved_to_sprint"].format(task_name=task_name, sprint_name=e.sprint_name))
+    by_user: dict[int, list[str]] = {}
+    for user_id, task_name in e.items:
+        by_user.setdefault(user_id, []).append(task_name)
+    for user_id, names in by_user.items():
+        if len(names) == 1:
+            text = TEMPLATES["tasks_moved_to_sprint"].format(task_name=names[0], sprint_name=e.sprint_name)
+        else:
+            text = TEMPLATES["tasks_moved_to_sprint_many"].format(count=len(names), sprint_name=e.sprint_name)
+        await _notify(db, user_id, text)

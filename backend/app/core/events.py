@@ -88,6 +88,4 @@ class TasksMovedToSprint:
     sprint_id: int
     team_id: int
     sprint_name: str
-    participant_ids: tuple[int, ...]
-    tasks_ids: tuple[int, ...]
-    tasks_names: tuple[str, ...]
+    items: tuple[tuple[int | None, str], ...]
