@@ -82,3 +82,9 @@ class CurationAssigned:
     project_id: int
     project_name: str
     user_id: int
+    
+@dataclass(frozen=True)
+class TasksMovedToSprint:
+    sprint_id: int
+    team_id: int
+    task_ids: tuple[int, ...]
