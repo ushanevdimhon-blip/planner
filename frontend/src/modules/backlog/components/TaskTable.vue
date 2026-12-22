@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, inject } from 'vue'
 import { getTask } from '../api'
 
 const props = defineProps({
@@ -15,7 +15,8 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
-const startDates = ref({})
+const canMove = inject('canMoveTasks', ref(false))
+const details = ref({})
 
 const priorities = {
   low: 'Низкий',
@@ -32,33 +33,26 @@ const statuses = {
   closed: 'Закрыта'
 }
 
-// Получение даты начала задачи
+// Получение даты начала и sprint_id
 watch(
   () => props.tasks,
   async (tasks, _, onCleanup) => {
     let active = true
     onCleanup(() => { active = false })
 
-    startDates.value = {}
+    details.value = {}
 
     await Promise.all(
       tasks.map(async task => {
-        if ('start_date' in task) {
-          if (active) {
-            startDates.value[task.id] = task.start_date
-          }
-          return
-        }
-
         try {
-          const detail = await getTask(task.id)
+          const data = await getTask(task.id)
 
           if (active) {
-            startDates.value[task.id] = detail.start_date
+            details.value[task.id] = data
           }
         } catch {
           if (active) {
-            startDates.value[task.id] = 'Не загружено'
+            details.value[task.id] = null
           }
         }
       })
@@ -66,6 +60,17 @@ watch(
   },
   { immediate: true }
 )
+
+function canSelect(task) {
+  const detail = details.value[task.id]
+
+  return (
+    canMove.value &&
+    !!detail &&
+    detail.sprint_id == null &&
+    !['done', 'closed'].includes(detail.status)
+  )
+}
 
 function formatDate(value) {
   if (!value) return '—'
@@ -104,7 +109,7 @@ function toggleTask(id, checked) {
 
       <thead>
         <tr>
-          <th></th>
+          <th v-if="canMove"></th>
           <th>Название</th>
           <th>Ответственный</th>
           <th>Дата начала</th>
@@ -118,11 +123,12 @@ function toggleTask(id, checked) {
       <tbody>
         <tr v-for="task in tasks" :key="task.id">
 
-          <td class="checkbox-cell">
+          <td v-if="canMove" class="checkbox-cell">
             <input
               type="checkbox"
               :aria-label="`Выбрать ${task.name}`"
               :checked="modelValue.includes(task.id)"
+              :disabled="!canSelect(task)"
               @change="toggleTask(
                 task.id,
                 $event.target.checked
@@ -130,8 +136,8 @@ function toggleTask(id, checked) {
             />
           </td>
 
-          <!-- Переход в карточку задачи -->
           <td class="task-name">
+
             <RouterLink
               :to="{
                 name: 'task-card',
@@ -144,6 +150,14 @@ function toggleTask(id, checked) {
             >
               {{ task.name }}
             </RouterLink>
+
+            <span
+              v-if="details[task.id]?.sprint_id != null"
+              class="sprint-badge"
+            >
+              В спринте
+            </span>
+
           </td>
 
           <td>
@@ -152,9 +166,11 @@ function toggleTask(id, checked) {
 
           <td>
             {{
-              task.id in startDates
-                ? formatDate(startDates[task.id])
-                : 'Загрузка...'
+              !(task.id in details)
+                ? 'Загрузка...'
+                : details[task.id]
+                  ? formatDate(details[task.id].start_date)
+                  : 'Не загружено'
             }}
           </td>
 
@@ -175,9 +191,7 @@ function toggleTask(id, checked) {
             {{ statuses[task.status] || task.status }}
           </td>
 
-          <td>
-            {{ task.tags || '—' }}
-          </td>
+          <td>{{ task.tags || '—' }}</td>
 
         </tr>
       </tbody>
@@ -227,6 +241,10 @@ function toggleTask(id, checked) {
   cursor: pointer;
 }
 
+.checkbox-cell input:disabled {
+  cursor: not-allowed;
+}
+
 .task-name {
   font-weight: 500;
 }
@@ -239,6 +257,17 @@ function toggleTask(id, checked) {
 
 .task-link:hover {
   text-decoration: underline;
+}
+
+.sprint-badge {
+  display: block;
+  width: fit-content;
+  margin-top: 5px;
+  padding: 3px 7px;
+  background: #e4f2e6;
+  color: #387847;
+  border-radius: 4px;
+  font-size: 11px;
 }
 
 .priority {

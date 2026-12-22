@@ -39,3 +39,12 @@ export const toggleSubtask = (subtaskId, isDone) =>
 
 export const closeTask = (taskId) =>
   http.post(`/tasks/${taskId}/close`)
+
+// Спринты
+export const getCurrentSprint = (teamId) =>
+  http.get(`/teams/${teamId}/sprints/current`)
+
+export const moveTasksToSprint = (sprintId, taskIds) =>
+  http.post(`/sprints/${sprintId}/tasks`, {
+    task_ids: taskIds
+  })

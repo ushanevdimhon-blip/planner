@@ -5,6 +5,11 @@ import { ensureUser } from '@/core/roles'
 
 import SubtasksList from '../components/SubtasksList.vue'
 import TaskLinks from '../components/TaskLinks.vue'
+import MoveToSprint from '../components/MoveToSprint.vue'
+
+import {
+  useSprintTransferPermission
+} from '../sprintPermissions'
 
 import {
   getTask,
@@ -24,7 +29,6 @@ const loading = ref(true)
 const busy = ref(false)
 const error = ref('')
 const message = ref('')
-
 const linkDraft = ref('')
 
 const priorities = {
@@ -42,7 +46,7 @@ const statuses = {
   closed: 'Закрыта'
 }
 
-// Только тимлид может редактировать задачу
+// Редактирование — только тимлид
 const canEdit = computed(() =>
   team.value?.members?.some(member =>
     member.user_id === user.value?.id &&
@@ -50,8 +54,7 @@ const canEdit = computed(() =>
   ) || false
 )
 
-// Только ответственный может добавлять ссылки
-// и закрывать задачу
+// Добавление ссылок и закрытие — ответственный
 const isAssignee = computed(() =>
   !!user.value &&
   task.value?.assignee_id === user.value.id
@@ -60,6 +63,16 @@ const isAssignee = computed(() =>
 const canClose = computed(() =>
   isAssignee.value &&
   !['done', 'closed'].includes(task.value?.status)
+)
+
+// Перенос — организатор, куратор или тимлид
+const canMove = useSprintTransferPermission(team, user)
+
+const canMoveCurrentTask = computed(() =>
+  canMove.value &&
+  !!task.value &&
+  task.value.sprint_id == null &&
+  !['done', 'closed'].includes(task.value.status)
 )
 
 const assigneeName = computed(() => {
@@ -82,6 +95,7 @@ function formatDate(value) {
 
 watch(
   () => [route.params.id, route.params.taskId],
+
   async ([teamId, taskId], _, onCleanup) => {
     let active = true
     onCleanup(() => { active = false })
@@ -90,6 +104,7 @@ watch(
     error.value = ''
     message.value = ''
     linkDraft.value = ''
+
     task.value = null
     team.value = null
     user.value = null
@@ -98,7 +113,9 @@ watch(
       const currentTask = await getTask(taskId)
 
       if (currentTask.team_id !== Number(teamId)) {
-        throw new Error('Задача не принадлежит этой команде')
+        throw new Error(
+          'Задача не принадлежит этой команде'
+        )
       }
 
       const [currentTeam, currentUser] = await Promise.all([
@@ -113,11 +130,16 @@ watch(
       user.value = currentUser
 
     } catch (e) {
-      if (active) error.value = e.message
+      if (active) {
+        error.value = e.message
+      }
     } finally {
-      if (active) loading.value = false
+      if (active) {
+        loading.value = false
+      }
     }
   },
+
   { immediate: true }
 )
 
@@ -169,6 +191,7 @@ async function addMaterialLink(link) {
 
     task.value.material_links = updated.material_links
     linkDraft.value = ''
+
     message.value = 'Ссылка добавлена'
 
   } catch (e) {
@@ -195,10 +218,47 @@ async function handleCloseTask() {
     if (task.value?.id !== currentTaskId) return
 
     task.value.status = updated.status
+
     message.value = 'Задача успешно закрыта'
 
   } catch (e) {
     error.value = e.message
+  } finally {
+    busy.value = false
+  }
+}
+
+// Обновление карточки после переноса
+async function handleMoved(result) {
+  if (
+    !task.value ||
+    !result.taskIds.includes(task.value.id)
+  ) return
+
+  const currentTaskId = task.value.id
+
+  task.value.sprint_id = result.sprint.id
+
+  if (task.value.status === 'new') {
+    task.value.status = 'planned'
+  }
+
+  message.value =
+    `Задача перенесена в спринт «${result.sprint.name}»`
+
+  error.value = ''
+  busy.value = true
+
+  try {
+    const updated = await getTask(currentTaskId)
+
+    if (task.value?.id === currentTaskId) {
+      task.value = updated
+    }
+
+  } catch (e) {
+    error.value =
+      `Перенос выполнен, но не удалось обновить карточку: ${e.message}`
   } finally {
     busy.value = false
   }
@@ -217,20 +277,37 @@ async function handleCloseTask() {
         ← К бэклогу
       </RouterLink>
 
-      <RouterLink
-        v-if="task && canEdit"
-        :to="{
-          name: 'task-edit',
-          params: { taskId: task.id }
-        }"
-        class="ui-btn"
+      <div
+        v-if="task"
+        class="top-actions"
       >
-        Редактировать
-      </RouterLink>
+
+        <RouterLink
+          v-if="canEdit"
+          :to="{
+            name: 'task-edit',
+            params: { taskId: task.id }
+          }"
+          class="ui-btn"
+        >
+          Редактировать
+        </RouterLink>
+
+        <MoveToSprint
+          v-if="canMoveCurrentTask"
+          :team-id="task.team_id"
+          :task-ids="[task.id]"
+          :disabled="busy"
+          @moved="handleMoved"
+        />
+
+      </div>
 
     </div>
 
-    <p v-if="loading">Загрузка задачи...</p>
+    <p v-if="loading">
+      Загрузка задачи...
+    </p>
 
     <template v-else-if="task">
 
@@ -272,11 +349,27 @@ async function handleCloseTask() {
           <strong>{{ task.tags || '—' }}</strong>
         </div>
 
+        <div class="detail">
+          <span>Спринт</span>
+          <strong>
+            {{
+              task.sprint_id != null
+                ? `Спринт №${task.sprint_id}`
+                : 'Не назначен'
+            }}
+          </strong>
+        </div>
+
       </div>
 
       <section class="description">
+
         <h3>Описание</h3>
-        <p>{{ task.description || 'Описание отсутствует' }}</p>
+
+        <p>
+          {{ task.description || 'Описание отсутствует' }}
+        </p>
+
       </section>
 
       <SubtasksList
@@ -298,6 +391,7 @@ async function handleCloseTask() {
       </p>
 
       <div class="actions">
+
         <button
           v-if="canClose"
           type="button"
@@ -307,6 +401,7 @@ async function handleCloseTask() {
         >
           Закрыть задачу
         </button>
+
       </div>
 
     </template>
@@ -334,6 +429,14 @@ async function handleCloseTask() {
   align-items: center;
   gap: 12px;
   margin-bottom: 25px;
+  flex-wrap: wrap;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 h1 {
