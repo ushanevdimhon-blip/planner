@@ -2,6 +2,7 @@
 import { ref, computed, watch, provide, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { http } from '@/core/http'
+import { ensureUser } from '@/core/roles'
 
 const route = useRoute()
 const teamId = computed(() => route.params.id)
@@ -42,6 +43,30 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.querySelector('main.page')?.classList.remove('page--wide')
 })
+
+// Запоминаем команду текущего участника проекта
+watch(team, async (value) => {
+  if (!value) return
+
+  try {
+    const user = await ensureUser()
+
+    const member = value.members?.find(
+      m => m.user_id === user?.id
+    )
+
+    if (!member) return
+
+    if (!['teamlead', 'student'].includes(member.role)) return
+
+    localStorage.setItem(
+      `planner:my-team:${user.id}:${value.project_id}`,
+      String(value.id)
+    )
+  } catch {
+    // Ошибка сохранения не должна мешать работе команды
+  }
+}, { immediate: true })
 </script>
 
 <template>
@@ -49,7 +74,12 @@ onBeforeUnmount(() => {
     <div class="workspace-container">
 
       <router-link
-        :to="team ? `/projects/${team.project_id}` : '/projects'"
+        :to="team
+          ? {
+              path: `/projects/${team.project_id}`,
+              query: { teamId: team.id }
+            }
+          : '/projects'"
         class="back-btn"
       >
         ← К странице проекта
