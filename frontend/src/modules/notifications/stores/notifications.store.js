@@ -3,12 +3,12 @@ import { defineStore } from 'pinia'
 import { connect, disconnect, on } from '@/core/ws'
 import { USE_MOCK } from '@/core/config'
 import { api } from '../api'
-import { channel } from '../api/mock'
+import { onMockNotification } from '../api/mock'
 
 const PAGE = 20
 
 export const useNotificationsStore = defineStore('notifications', () => {
-  const items = ref([]) // от новых к старым
+  const items = ref([])
   const total = ref(0)
   const unread = ref(0)
   const loading = ref(false)
@@ -85,9 +85,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
     stop()
     refresh()
     if (USE_MOCK) {
-      const onMock = ({ data }) => push(data)
-      channel.addEventListener('message', onMock)
-      offs = [() => channel.removeEventListener('message', onMock)]
+      offs = [onMockNotification(push)]
     } else {
       connect() // комната user:{id} подключается сервером сама
       offs = [on('notification', push), on('open', refresh)]

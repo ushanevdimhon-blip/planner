@@ -27,7 +27,7 @@ onMounted(() => store.refresh())
     <div class="tabs">
       <button :class="{ active: !onlyUnread }" @click="setFilter(false)">Все</button>
       <button :class="{ active: onlyUnread }" @click="setFilter(true)">Непрочитанные ({{ store.unread }})</button>
-      <button v-if="USE_MOCK" class="test" @click="store.push(addTest())">Тест: прислать уведомление</button>
+      <button v-if="USE_MOCK" class="test" @click="addTest()">Тест: прислать уведомление</button>
     </div>
 
     <p v-if="store.error" class="ui-error" role="alert">{{ store.error }}</p>
