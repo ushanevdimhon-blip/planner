@@ -20,23 +20,41 @@ const errors = reactive({
 const sending = ref(false)
 
 function validate() {
-  errors.current_password = !form.current_password
-    ? 'Введите текущий пароль'
-    : ''
-
-  errors.new_password = !form.new_password
-    ? 'Введите новый пароль'
-    : form.new_password.length < 8
-      ? 'Пароль должен быть не короче 8 символов'
-      : ''
-
-  errors.confirm_password = !form.confirm_password
-    ? 'Повторите новый пароль'
-    : form.confirm_password !== form.new_password
-      ? 'Пароли не совпадают'
-      : ''
-
+  errors.current_password = ''
+  errors.new_password = ''
+  errors.confirm_password = ''
   errors.common = ''
+
+  if (!form.current_password) {
+    errors.current_password = 'Введите текущий пароль'
+  } else if (form.current_password.length > 128) {
+    errors.current_password = 'Пароль слишком длинный'
+  }
+
+  if (!form.new_password) {
+    errors.new_password = 'Введите новый пароль'
+  } else if (form.new_password.length < 8) {
+    errors.new_password =
+      'Пароль должен содержать минимум 8 символов'
+  } else if (form.new_password.length > 128) {
+    errors.new_password =
+      'Пароль должен содержать не более 128 символов'
+  } else if (
+    form.new_password === form.current_password
+  ) {
+    errors.new_password =
+      'Новый пароль должен отличаться от текущего'
+  }
+
+  if (!form.confirm_password) {
+    errors.confirm_password =
+      'Повторите новый пароль'
+  } else if (
+    form.confirm_password !== form.new_password
+  ) {
+    errors.confirm_password =
+      'Пароли не совпадают'
+  }
 
   return (
     !errors.current_password &&
@@ -56,16 +74,42 @@ async function handleSubmit() {
       new_password: form.new_password
     })
 
+    form.current_password = ''
+    form.new_password = ''
+    form.confirm_password = ''
+
     emit('success')
+
   } catch (e) {
-    errors.common = e.message || 'Не удалось сменить пароль'
+
+    if (
+      e.status === 401 &&
+      e.data?.detail === 'Invalid credentials'
+    ) {
+      errors.current_password =
+        'Неверный текущий пароль'
+
+    } else if (
+      e.status === 409 &&
+      e.data?.detail === 'new password must differ from current'
+    ) {
+      errors.new_password =
+        'Новый пароль должен отличаться от текущего'
+
+    } else {
+      errors.common =
+        e.message || 'Не удалось сменить пароль'
+    }
+
   } finally {
     sending.value = false
   }
 }
 
 function closeDialog() {
-  if (!sending.value) emit('close')
+  if (!sending.value) {
+    emit('close')
+  }
 }
 </script>
 
