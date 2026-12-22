@@ -1,10 +1,30 @@
 import { http } from '@/core/http'
 import { USE_MOCK } from '@/core/config'
 import * as mock from './mock'
+import { normalizeSchedule } from './normalize'
+import { HOURS, pad, toISODate } from '@/core/dates'
 
-// Бэкенд (модуль schedule, см. backend_arch.txt): GET /schedule?week=…, PUT /schedule/slots
-// Форматы ниже — предположение, согласовать с бэкендом:
-//   GET  -> { week_start, participants: [{ id, full_name, role }], slots: { [userId]: ["2026-12-15T16:00", ...] } }
-//   PUT  <- { week: "2026-12-14", slots: ["2026-12-15T16:00", ...] }  (все свободные слоты текущего пользователя за неделю)
-export const getSchedule = USE_MOCK ? mock.getSchedule : (week) => http.get(`/schedule?week=${week}`)
-export const saveSlots = USE_MOCK ? mock.saveSlots : (week, slots) => http.put('/schedule/slots', { week, slots })
+// Бэкенд (модуль schedule): GET /schedule?week=ГГГГ-ММ-ДД, PUT /schedule/slots
+export const getSchedule = USE_MOCK
+  ? mock.getSchedule
+  : async (week) => normalizeSchedule(await http.get(`/schedule?week=${week}`))
+
+// Бэкенд принимает слоты вида { start, free }: free = true (свободен) или false (занят).
+// Отправляем состояние каждого часа недели, чтобы отметки и снятые отметки сохранялись одинаково.
+function weekSlots(week, freeKeys) {
+  const free = new Set(freeKeys)
+  const [y, m, d] = week.split('-').map(Number)
+  const out = []
+  for (let day = 0; day < 7; day++) {
+    const date = toISODate(new Date(y, m - 1, d + day))
+    for (const h of HOURS) {
+      const key = `${date}T${pad(h)}:00`
+      out.push({ start: `${key}:00`, free: free.has(key) })
+    }
+  }
+  return out
+}
+
+export const saveSlots = USE_MOCK
+  ? mock.saveSlots
+  : (week, slots) => http.put('/schedule/slots', { week_start: week, slots: weekSlots(week, slots) })

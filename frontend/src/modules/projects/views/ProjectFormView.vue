@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
 import { getProject, createProject, updateProject } from '@/modules/projects/api'
 import { getCurators } from '@/modules/users/api'
+import { ensureUser, roleInProject } from '@/core/roles'
 
 // Одна форма для двух маршрутов: /projects/new и /projects/:id/edit
 const route = useRoute()
@@ -33,16 +34,22 @@ const loading = ref(true)
 const sending = ref(false)
 const error = ref('')
 const denied = ref(false)
+const curatorsError = ref('')
 
 // Создавать и редактировать может только Организатор
 const noAccess = computed(() => denied.value || (!isEdit && auth.user && !auth.isOrganizer))
 
 onMounted(async () => {
   try {
-    curators.value = await getCurators()
+    // Список кураторов не должен ломать форму: если он недоступен, проект всё равно можно сохранить
+    try {
+      curators.value = await getCurators()
+    } catch {
+      curatorsError.value = 'Список кураторов недоступен: куратора можно назначить позже.'
+    }
     if (isEdit) {
-      const p = await getProject(id)
-      if (p.my_role !== 'organizer') {
+      const [p, user] = await Promise.all([getProject(id), ensureUser()])
+      if (roleInProject(p, user) !== 'organizer') {
         denied.value = true
         return
       }
@@ -52,7 +59,7 @@ onMounted(async () => {
         description: p.description || '',
         start_date: p.start_date,
         end_date: p.end_date,
-        curator_id: p.curator ? p.curator.id : null,
+        curator_id: p.curator?.id ?? p.curator_id ?? null,
       })
     }
   } catch (e) {
@@ -96,7 +103,10 @@ async function submit() {
     // После сохранения открываем страницу проекта
     router.push(`/projects/${saved?.id ?? id}`)
   } catch (e) {
-    error.value = e.message
+    error.value =
+      e.status === 403
+        ? `Недостаточно прав: проекты создаёт и редактирует только Организатор. Сейчас вы вошли как: ${auth.user?.role_name ?? 'неизвестная роль'}.`
+        : e.message
   } finally {
     sending.value = false
   }
@@ -153,6 +163,7 @@ async function submit() {
         <option v-for="c in curators" :key="c.id" :value="c.id">{{ c.full_name }}</option>
       </select>
     </label>
+    <p v-if="curatorsError" class="ui-muted note">{{ curatorsError }}</p>
 
     <p v-if="error" class="ui-error">{{ error }}</p>
 
@@ -176,6 +187,10 @@ async function submit() {
 .row {
   display: flex;
   gap: 12px;
+}
+.note {
+  margin: 0;
+  font-size: 12px;
 }
 .row .ui-field {
   flex: 1;

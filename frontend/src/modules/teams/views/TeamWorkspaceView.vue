@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, provide } from 'vue'
+import { ref, computed, watch, provide, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { http } from '@/core/http'
 
@@ -33,6 +33,15 @@ watch(teamId, async (id, _, onCleanup) => {
     if (active) loading.value = false
   }
 }, { immediate: true })
+
+// Расширение рабочей области команды
+onMounted(() => {
+  document.querySelector('main.page')?.classList.add('page--wide')
+})
+
+onBeforeUnmount(() => {
+  document.querySelector('main.page')?.classList.remove('page--wide')
+})
 </script>
 
 <template>
@@ -92,15 +101,15 @@ watch(teamId, async (id, _, onCleanup) => {
 
 <style scoped>
 .workspace-wrapper {
-  padding: 40px 20px;
+  padding: 20px 24px;
   background-color: #F5EBDD;
   min-height: calc(100vh - 50px);
 }
 
 .workspace-container {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 30px;
+  width: 100%;
+  padding: 24px 30px;
+  box-sizing: border-box;
   background-color: #fff;
   border: 1px solid #ddd;
   border-radius: 8px;
@@ -159,5 +168,14 @@ watch(teamId, async (id, _, onCleanup) => {
 .tab-content {
   color: #333;
   padding-top: 10px;
+}
+</style>
+
+<!-- Стили общей обёртки из AppLayout -->
+<style>
+.page.page--wide {
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 </style>

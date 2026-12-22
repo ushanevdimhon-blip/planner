@@ -32,7 +32,7 @@ export default [{
                 { path: 'backlog', name: 'team-backlog', component: () =>
                         import ('./views/PlaceholderView.vue') },
                 { path: 'kanban', name: 'team-kanban', component: () =>
-                        import ('./views/PlaceholderView.vue') },
+                        import ('@/modules/kanban/views/KanbanView.vue') },
 
                 // Протоколы
                 {

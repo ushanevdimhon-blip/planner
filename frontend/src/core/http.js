@@ -36,7 +36,13 @@ async function request(method, path, body) {
       }
     }
     // FastAPI отдаёт текст ошибки в поле detail
-    const message = typeof data?.detail === 'string' ? data.detail : 'Ошибка запроса'
+    const detail = data?.detail
+    const message =
+      typeof detail === 'string'
+        ? detail
+        : Array.isArray(detail)
+          ? detail.map((d) => `${(d.loc || []).slice(1).join('.')}: ${d.msg}`).join('; ')
+          : 'Ошибка запроса'
     throw new ApiError(message, res.status, data)
   }
   return data

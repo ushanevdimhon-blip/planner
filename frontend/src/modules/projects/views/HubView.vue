@@ -2,16 +2,20 @@
 import { ref, onMounted } from 'vue'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
 import { getProjects } from '@/modules/projects/api'
+import { loadCurators, curatorOf } from '@/core/curator'
 import { formatDate } from '@/core/format'
 
 const auth = useAuthStore()
 const projects = ref([])
+const curators = ref([])
 const loading = ref(true)
 const error = ref('')
 
 onMounted(async () => {
   try {
     projects.value = await getProjects()
+    // Если бэкенд прислал только номер куратора, подставляем имя из списка кураторов
+    if (projects.value.some((p) => !p.curator && p.curator_id)) curators.value = await loadCurators()
   } catch (e) {
     error.value = e.message
   } finally {
@@ -42,7 +46,7 @@ onMounted(async () => {
       <tr v-for="p in projects" :key="p.id">
         <td><RouterLink :to="`/projects/${p.id}`">{{ p.name }}</RouterLink></td>
         <td>{{ formatDate(p.start_date) }} — {{ formatDate(p.end_date) }}</td>
-        <td>{{ p.curator ? p.curator.full_name : 'Не назначен' }}</td>
+        <td>{{ curatorOf(p, curators) ?? 'Не назначен' }}</td>
       </tr>
     </tbody>
   </table>

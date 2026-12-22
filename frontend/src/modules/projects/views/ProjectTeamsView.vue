@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getProject, getProjectTeams } from '@/modules/projects/api'
+import { ensureUser, roleInProject } from '@/core/roles'
 
 const route = useRoute()
 const id = route.params.id
@@ -13,9 +14,10 @@ const denied = ref(false)
 
 onMounted(async () => {
   try {
-    project.value = await getProject(id)
+    const [p, user] = await Promise.all([getProject(id), ensureUser()])
+    project.value = p
     // Страница только для Организатора и Куратора
-    if (!['organizer', 'curator'].includes(project.value.my_role)) {
+    if (!['organizer', 'curator'].includes(roleInProject(p, user))) {
       denied.value = true
       return
     }
@@ -39,10 +41,11 @@ onMounted(async () => {
   <template v-else>
     <div class="page-head">
       <h1>Команды проекта «{{ project.name }}»</h1>
-      <!-- TODO: форма создания команды — отдельная задача -->
-      <button type="button" class="ui-btn" disabled title="Форма создания команды — следующая задача">
+      
+      <!-- ЗАМЕНИЛИ КНОПКУ НА ССЫЛКУ -->
+      <RouterLink :to="`/projects/${id}/teams/new`" class="ui-btn">
         Создать команду
-      </button>
+      </RouterLink>
     </div>
 
     <table v-if="teams.length" class="ui-table">
@@ -59,14 +62,16 @@ onMounted(async () => {
           <td>{{ t.members_count }} из {{ t.member_limit }}</td>
           <td class="ui-cell-actions">
             <RouterLink :to="`/teams/${t.id}`" class="ui-btn">Перейти</RouterLink>
-            <!-- TODO: редактирование команды — отдельная задача -->
-            <button type="button" class="ui-btn ui-btn--secondary" disabled title="Редактирование команды — следующая задача">
+            
+            <!-- ЗАМЕНИЛИ КНОПКУ НА ССЫЛКУ -->
+            <RouterLink :to="`/teams/${t.id}/edit`" class="ui-btn ui-btn--secondary">
               Изменить
-            </button>
+            </RouterLink>
           </td>
         </tr>
       </tbody>
     </table>
+    
     <div v-else class="ui-empty">В этом проекте пока нет команд.</div>
 
     <div class="ui-actions">
