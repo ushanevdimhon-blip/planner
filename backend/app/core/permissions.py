@@ -80,7 +80,7 @@ MATRIX: dict[Action, set[Role]] = {
     Action.SPRINT_CLOSE: {R.CURATOR, R.TEAMLEAD},
     Action.SPRINT_CREATE: {R.TEAMLEAD, R.CURATOR, R.ORGANIZER},
     Action.SPRINT_VIEW: _TEAM,
-    Action.KANBAN_MOVE: _TEAM,
+    Action.KANBAN_MOVE: {R.TEAMLEAD, R.STUDENT},
     Action.KANBAN_CONFIGURE: {R.CURATOR, R.TEAMLEAD},
     Action.PROTOCOL_VIEW: _TEAM,  # все участники команды: Организатор, Куратор, Тимлид, Студент
     Action.PROTOCOL_WRITE: {R.TEAMLEAD},
