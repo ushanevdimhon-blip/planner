@@ -84,7 +84,15 @@ export default [
                         component: () =>
                             import('@/modules/backlog/views/TaskFormView.vue')
                     },
-
+                    
+                    // Карточка задачи
+                    {
+                        path: 'tasks/:taskId(\\d+)',
+                        name: 'task-card',
+                        component: () =>
+                        import('@/modules/backlog/views/TaskCardView.vue')
+                    },
+                    
                     // Канбан
                     {
                         path: 'kanban',

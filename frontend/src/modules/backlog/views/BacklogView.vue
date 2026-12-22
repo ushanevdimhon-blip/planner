@@ -1,12 +1,25 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, inject } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAuthStore } from '@/modules/auth/stores/auth.store'
 import { getBacklog } from '../api'
+
 import EpicRow from '../components/EpicRow.vue'
 import EpicCreateForm from '../components/EpicCreateForm.vue'
 
 const route = useRoute()
+const auth = useAuthStore()
+
 const teamId = computed(() => route.params.id)
+const currentTeam = inject('currentTeam', ref(null))
+
+// Создавать задачи может только тимлид
+const canWrite = computed(() =>
+  currentTeam.value?.members?.some(member =>
+    member.user_id === auth.user?.id &&
+    member.role === 'teamlead'
+  ) || false
+)
 
 const epics = ref([])
 const expandedIds = ref([])
@@ -92,6 +105,7 @@ watch(
     </h2>
 
     <EpicCreateForm
+      v-if="canWrite"
       :key="teamId"
       :team-id="teamId"
       @created="handleEpicCreated"
@@ -114,9 +128,12 @@ watch(
     </div>
 
     <template v-else>
+
       <div v-if="!epics.length" class="ui-empty">
         В бэклоге пока нет больших задач.
-        Создайте первую большую задачу.
+        <template v-if="canWrite">
+          Создайте первую большую задачу.
+        </template>
       </div>
 
       <EpicRow
@@ -124,6 +141,7 @@ watch(
         :key="epic.id"
         v-model="selectedIds"
         :epic="epic"
+        :can-write="canWrite"
         :expanded="expandedIds.includes(epic.id)"
         @toggle="toggleEpic(epic.id)"
       />
@@ -142,6 +160,7 @@ watch(
           Снять выбор
         </button>
       </div>
+
     </template>
 
   </section>

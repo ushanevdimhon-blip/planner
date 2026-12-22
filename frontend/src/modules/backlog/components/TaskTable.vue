@@ -32,8 +32,7 @@ const statuses = {
   closed: 'Закрыта'
 }
 
-// API бэклога пока не возвращает дату начала.
-// Получаем её из карточки задачи при раскрытии Epic.
+// Получение даты начала задачи
 watch(
   () => props.tasks,
   async (tasks, _, onCleanup) => {
@@ -113,7 +112,6 @@ function toggleTask(id, checked) {
           <th>Приоритет</th>
           <th>Статус</th>
           <th>Теги</th>
-          <th></th>
         </tr>
       </thead>
 
@@ -132,8 +130,20 @@ function toggleTask(id, checked) {
             />
           </td>
 
+          <!-- Переход в карточку задачи -->
           <td class="task-name">
-            {{ task.name }}
+            <RouterLink
+              :to="{
+                name: 'task-card',
+                params: {
+                  id: $route.params.id,
+                  taskId: task.id
+                }
+              }"
+              class="task-link"
+            >
+              {{ task.name }}
+            </RouterLink>
           </td>
 
           <td>
@@ -165,23 +175,15 @@ function toggleTask(id, checked) {
             {{ statuses[task.status] || task.status }}
           </td>
 
-          <td>{{ task.tags || '—' }}</td>
-
           <td>
-            <RouterLink
-              :to="{
-                name: 'task-edit',
-                params: { taskId: task.id }
-              }"
-              class="edit-link"
-            >
-              Изменить
-            </RouterLink>
+            {{ task.tags || '—' }}
           </td>
 
         </tr>
       </tbody>
+
     </table>
+
   </div>
 
   <p v-else class="empty">
@@ -229,6 +231,16 @@ function toggleTask(id, checked) {
   font-weight: 500;
 }
 
+.task-link {
+  color: #536B43;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.task-link:hover {
+  text-decoration: underline;
+}
+
 .priority {
   padding: 4px 8px;
   border-radius: 4px;
@@ -249,12 +261,6 @@ function toggleTask(id, checked) {
 .priority--high {
   color: #a75220;
   background: #ffe4d2;
-}
-
-.edit-link {
-  color: #536B43;
-  text-decoration: underline;
-  font-size: 13px;
 }
 
 .empty {

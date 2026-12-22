@@ -1,6 +1,8 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ensureUser } from '@/core/roles'
+
 import SubtasksEditor from '../components/SubtasksEditor.vue'
 
 import {
@@ -86,11 +88,15 @@ onMounted(async () => {
       epicId.value = task.epic_id
 
       fillForm(task)
+
     } else {
       teamId.value = Number(route.params.id)
       epicId.value = Number(route.query.epicId)
 
-      if (!Number.isInteger(epicId.value) || epicId.value < 1) {
+      if (
+        !Number.isInteger(epicId.value) ||
+        epicId.value < 1
+      ) {
         throw new Error('Не выбрана большая задача')
       }
     }
@@ -98,12 +104,27 @@ onMounted(async () => {
     const team = await getTeam(teamId.value)
     members.value = team.members || []
 
+    // Проверка доступа к форме
+    const currentUser = await ensureUser()
+
+    const isTeamlead = members.value.some(member =>
+      member.user_id === currentUser?.id &&
+      member.role === 'teamlead'
+    )
+
+    if (!isTeamlead) {
+      throw new Error(
+        'Создавать и редактировать задачи может только тимлид'
+      )
+    }
+
     if (epicId.value) {
       const epic = await getEpic(epicId.value)
       epicName.value = epic.name
     }
 
     loaded.value = true
+
   } catch (e) {
     error.value = e.message
   } finally {
@@ -138,7 +159,7 @@ function validate() {
 }
 
 async function save() {
-  if (saving.value) return
+  if (saving.value || !loaded.value) return
 
   error.value = validate()
 
@@ -157,6 +178,7 @@ async function save() {
 
       taskId.value = task.id
       savedFields = { ...payload }
+
     } else {
       // Отправляем только изменённые поля
       const changes = Object.fromEntries(
@@ -171,8 +193,9 @@ async function save() {
       }
     }
 
-    // Сохраняем новые подзадачи и изменённые отметки
+    // Сохраняем подзадачи
     for (const subtask of subtasks.value) {
+
       if (!subtask.id) {
         const created = await createSubtask(taskId.value, {
           name: subtask.name
@@ -196,6 +219,7 @@ async function save() {
       name: 'team-backlog',
       params: { id: teamId.value }
     })
+
   } catch (e) {
     error.value = taskId.value
       ? `Задача существует. Не все изменения сохранены: ${e.message}`
@@ -227,11 +251,14 @@ function formatMember(member) {
 
 <template>
   <div class="task-form">
+
     <h1>
       {{ isEdit ? 'Редактирование задачи' : 'Новая задача' }}
     </h1>
 
-    <p v-if="loading">Загрузка...</p>
+    <p v-if="loading">
+      Загрузка...
+    </p>
 
     <template v-else-if="loaded">
 
@@ -284,6 +311,7 @@ function formatMember(member) {
 
             <label class="field">
               <span>Ответственный *</span>
+
               <select v-model="form.assignee_id">
                 <option disabled value="">
                   Выберите участника
@@ -301,6 +329,7 @@ function formatMember(member) {
 
             <label class="field">
               <span>Приоритет</span>
+
               <select v-model="form.priority">
                 <option value="low">Низкий</option>
                 <option value="medium">Средний</option>
@@ -331,6 +360,7 @@ function formatMember(member) {
         </p>
 
         <div class="actions">
+
           <button
             type="button"
             class="ui-btn ui-btn--secondary"
@@ -347,20 +377,29 @@ function formatMember(member) {
           >
             {{ saving ? 'Сохранение...' : 'Сохранить' }}
           </button>
+
         </div>
 
       </form>
+
     </template>
 
     <template v-else>
-      <p class="ui-error">{{ error }}</p>
+
+      <p class="ui-error">
+        {{ error }}
+      </p>
+
       <button
+        type="button"
         class="ui-btn ui-btn--secondary"
         @click="goBack"
       >
         Назад
       </button>
+
     </template>
+
   </div>
 </template>
 

@@ -36,3 +36,6 @@ export const toggleSubtask = (subtaskId, isDone) =>
   http.patch(`/subtasks/${subtaskId}/done`, {
     is_done: isDone
   })
+
+export const closeTask = (taskId) =>
+  http.post(`/tasks/${taskId}/close`)

@@ -10,6 +10,7 @@ defineProps({
     required: true
   },
   expanded: Boolean,
+  canWrite: Boolean,
   modelValue: {
     type: Array,
     default: () => []
@@ -52,7 +53,8 @@ const emit = defineEmits([
         @update:model-value="emit('update:modelValue', $event)"
       />
 
-      <div class="epic-actions">
+      <!-- Создание задачи доступно только тимлиду -->
+      <div v-if="canWrite" class="epic-actions">
         <RouterLink
           :to="{
             name: 'task-create',
@@ -66,6 +68,7 @@ const emit = defineEmits([
       </div>
 
     </div>
+
   </section>
 </template>
 
