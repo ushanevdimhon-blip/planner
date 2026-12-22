@@ -25,6 +25,23 @@ export default [
             },
         ],
     },
+
+    // Редактирование задачи
+    {
+        path: '/tasks/:taskId(\\d+)/edit',
+        component: () =>
+            import('@/layouts/AppLayout.vue'),
+        children: [
+            {
+                path: '',
+                name: 'task-edit',
+                component: () =>
+                    import('@/modules/backlog/views/TaskFormView.vue')
+            },
+        ],
+    },
+
+    // Рабочая область команды
     {
         path: '/teams/:id(\\d+)',
         component: () =>
@@ -58,6 +75,14 @@ export default [
                         name: 'team-backlog',
                         component: () =>
                             import('@/modules/backlog/views/BacklogView.vue')
+                    },
+
+                    // Создание задачи
+                    {
+                        path: 'tasks/new',
+                        name: 'task-create',
+                        component: () =>
+                            import('@/modules/backlog/views/TaskFormView.vue')
                     },
 
                     // Канбан

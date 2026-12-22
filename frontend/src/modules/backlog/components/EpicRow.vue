@@ -1,5 +1,8 @@
 <script setup>
+import { useRoute } from 'vue-router'
 import TaskTable from './TaskTable.vue'
+
+const route = useRoute()
 
 defineProps({
   epic: {
@@ -21,6 +24,7 @@ const emit = defineEmits([
 
 <template>
   <section class="epic">
+
     <button
       type="button"
       class="epic-header"
@@ -41,11 +45,26 @@ const emit = defineEmits([
     </button>
 
     <div v-if="expanded" class="epic-content">
+
       <TaskTable
         :tasks="epic.tasks"
         :model-value="modelValue"
         @update:model-value="emit('update:modelValue', $event)"
       />
+
+      <div class="epic-actions">
+        <RouterLink
+          :to="{
+            name: 'task-create',
+            params: { id: route.params.id },
+            query: { epicId: epic.id }
+          }"
+          class="ui-btn"
+        >
+          + Создать задачу
+        </RouterLink>
+      </div>
+
     </div>
   </section>
 </template>
@@ -92,5 +111,10 @@ const emit = defineEmits([
 
 .epic-content {
   background: #fff;
+}
+
+.epic-actions {
+  display: flex;
+  padding: 15px;
 }
 </style>

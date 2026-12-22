@@ -1,5 +1,8 @@
 <script setup>
-defineProps({
+import { ref, watch } from 'vue'
+import { getTask } from '../api'
+
+const props = defineProps({
   tasks: {
     type: Array,
     default: () => []
@@ -12,11 +15,12 @@ defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
+const startDates = ref({})
+
 const priorities = {
   low: 'Низкий',
   medium: 'Средний',
-  high: 'Высокий',
-  critical: 'Критический'
+  high: 'Высокий'
 }
 
 const statuses = {
@@ -27,6 +31,42 @@ const statuses = {
   done: 'Выполнена',
   closed: 'Закрыта'
 }
+
+// API бэклога пока не возвращает дату начала.
+// Получаем её из карточки задачи при раскрытии Epic.
+watch(
+  () => props.tasks,
+  async (tasks, _, onCleanup) => {
+    let active = true
+    onCleanup(() => { active = false })
+
+    startDates.value = {}
+
+    await Promise.all(
+      tasks.map(async task => {
+        if ('start_date' in task) {
+          if (active) {
+            startDates.value[task.id] = task.start_date
+          }
+          return
+        }
+
+        try {
+          const detail = await getTask(task.id)
+
+          if (active) {
+            startDates.value[task.id] = detail.start_date
+          }
+        } catch {
+          if (active) {
+            startDates.value[task.id] = 'Не загружено'
+          }
+        }
+      })
+    )
+  },
+  { immediate: true }
+)
 
 function formatDate(value) {
   if (!value) return '—'
@@ -48,33 +88,38 @@ function formatAssignee(user) {
   ].filter(Boolean).join(' ')
 }
 
-function toggleTask(id, checked, selected) {
+function toggleTask(id, checked) {
   emit(
     'update:modelValue',
     checked
-      ? [...new Set([...selected, id])]
-      : selected.filter(item => item !== id)
+      ? [...new Set([...props.modelValue, id])]
+      : props.modelValue.filter(item => item !== id)
   )
 }
 </script>
 
 <template>
   <div v-if="tasks.length" class="table-wrapper">
+
     <table class="tasks-table">
+
       <thead>
         <tr>
           <th></th>
           <th>Название</th>
           <th>Ответственный</th>
-          <th>Срок</th>
+          <th>Дата начала</th>
+          <th>Дедлайн</th>
           <th>Приоритет</th>
           <th>Статус</th>
           <th>Теги</th>
+          <th></th>
         </tr>
       </thead>
 
       <tbody>
         <tr v-for="task in tasks" :key="task.id">
+
           <td class="checkbox-cell">
             <input
               type="checkbox"
@@ -82,8 +127,7 @@ function toggleTask(id, checked, selected) {
               :checked="modelValue.includes(task.id)"
               @change="toggleTask(
                 task.id,
-                $event.target.checked,
-                modelValue
+                $event.target.checked
               )"
             />
           </td>
@@ -92,9 +136,21 @@ function toggleTask(id, checked, selected) {
             {{ task.name }}
           </td>
 
-          <td>{{ formatAssignee(task.assignee) }}</td>
+          <td>
+            {{ formatAssignee(task.assignee) }}
+          </td>
 
-          <td>{{ formatDate(task.deadline) }}</td>
+          <td>
+            {{
+              task.id in startDates
+                ? formatDate(startDates[task.id])
+                : 'Загрузка...'
+            }}
+          </td>
+
+          <td>
+            {{ formatDate(task.deadline) }}
+          </td>
 
           <td>
             <span
@@ -110,6 +166,19 @@ function toggleTask(id, checked, selected) {
           </td>
 
           <td>{{ task.tags || '—' }}</td>
+
+          <td>
+            <RouterLink
+              :to="{
+                name: 'task-edit',
+                params: { taskId: task.id }
+              }"
+              class="edit-link"
+            >
+              Изменить
+            </RouterLink>
+          </td>
+
         </tr>
       </tbody>
     </table>
@@ -182,9 +251,10 @@ function toggleTask(id, checked, selected) {
   background: #ffe4d2;
 }
 
-.priority--critical {
-  color: #b52e2e;
-  background: #fce0e0;
+.edit-link {
+  color: #536B43;
+  text-decoration: underline;
+  font-size: 13px;
 }
 
 .empty {
