@@ -9,48 +9,75 @@ const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 
-const form = reactive({ login: '', password: '' })
-const errors = reactive({ login: false, password: false })
+const form = reactive({
+  login: '',
+  password: ''
+})
+
+const errors = reactive({
+  login: false,
+  password: false
+})
+
 const error = ref('')
 const sending = ref(false)
 
-// После входа возвращаем туда, откуда пришли (например, на страницу приглашения).
-// Принимаем только путь внутри приложения: «//evil.com» и полные URL отбрасываем.
 function safeRedirect(target) {
-  return typeof target === 'string' && target.startsWith('/') && !target.startsWith('//')
-    ? target
-    : '/'
+  return typeof target === 'string'
+    && target.startsWith('/')
+    && !target.startsWith('//')
+      ? target
+      : '/'
 }
 
 const submit = async () => {
   error.value = ''
+
   errors.login = !form.login
   errors.password = !form.password
+
   if (form.password && form.password.length < 8) {
     errors.password = true
     error.value = 'Пароль должен содержать минимум 8 символов'
   }
+
   if (errors.login || errors.password) return
 
   sending.value = true
+
   try {
-    const data = await loginUser({ login: form.login, password: form.password })
+    const data = await loginUser({
+      login: form.login,
+      password: form.password
+    })
+
     auth.setToken(data.access_token)
 
-    // Профиль нужен для ролей на экранах (бэкенд отдаёт last_name, first_name, role)
     const me = await http.get('/users/me')
+
     auth.setUser({
       id: me.id,
-      full_name: [me.last_name, me.first_name, me.middle_name].filter(Boolean).join(' '),
-      system_role: me.role, // admin | organizer | curator | customer | student
+      full_name: [
+        me.last_name,
+        me.first_name,
+        me.middle_name
+      ].filter(Boolean).join(' '),
+      system_role: me.role
     })
 
     router.replace(safeRedirect(route.query.redirect))
+
   } catch (err) {
-    auth.logout() // если токен уже сохранён, а профиль не загрузился
-    if (err.status === 401) error.value = 'Неверный логин или пароль'
-    else if (err.status) error.value = err.message
-    else error.value = 'Ошибка подключения к серверу'
+    auth.logout()
+
+    if (err.status === 401) {
+      error.value = 'Неверный логин или пароль'
+    } else if (err.status) {
+      error.value = err.message
+    } else {
+      error.value = 'Ошибка подключения к серверу'
+    }
+
   } finally {
     sending.value = false
   }
@@ -58,131 +85,199 @@ const submit = async () => {
 </script>
 
 <template>
-  <header class="card-header">Планировщик ПП</header>
-  <div class="card">
+  <header class="card-header">
+    Планировщик ПП
+  </header>
 
-    <form class="card-body" @submit.prevent="submit">
-      <h1>Вход в систему</h1>
+  <main class="page-wrapper">
+    <div class="card">
 
-      <!-- Поле Логин -->
-      <label class="field">
-        <span>Логин</span>
-        <input v-model="form.login" type="text" placeholder="Введите логин"
-          :class="{ invalid: errors.login }"
-          @input="errors.login = false" />
-      </label>
+      <form class="card-body" @submit.prevent="submit">
+        <h1>Вход в систему</h1>
 
-      <!-- Поле Пароль -->
-      <label class="field">
-        <span>Пароль</span>
-        <input v-model="form.password" type="password" placeholder="••••••••"
-          :class="{ invalid: errors.password }"
-          @input="errors.password = false" />
-      </label>
+        <label class="field">
+          <span>Логин</span>
 
-      <!-- Вывод ошибок -->
-      <p v-if="error" class="error">{{ error }}</p>
+          <input
+            v-model="form.login"
+            type="text"
+            placeholder="Введите логин"
+            autocomplete="username"
+            :disabled="sending"
+            :class="{ invalid: errors.login }"
+            @input="errors.login = false"
+          />
+        </label>
 
-      <!-- Кнопка Войти -->
-      <button type="submit" :disabled="sending">
-        {{ sending ? 'Входим...' : 'Войти' }}
-      </button>
+        <label class="field">
+          <span>Пароль</span>
 
-      <!-- Регистрация только по ссылке-приглашению (№20) -->
-      <p class="register-hint">Доступ к регистрации предоставляется по приглашению организатора</p>
+          <input
+            v-model="form.password"
+            type="password"
+            placeholder="••••••••"
+            autocomplete="current-password"
+            :disabled="sending"
+            :class="{ invalid: errors.password }"
+            @input="errors.password = false"
+          />
+        </label>
 
-    </form>
-  </div>
+        <p v-if="error" class="error" role="alert">
+          {{ error }}
+        </p>
+
+        <button type="submit" :disabled="sending">
+          {{ sending ? 'Входим...' : 'Войти' }}
+        </button>
+
+        <p class="register-hint">
+          Доступ к регистрации предоставляется
+          по приглашению организатора.
+        </p>
+
+      </form>
+    </div>
+  </main>
 </template>
 
 <style scoped>
 .card-header {
   width: 100%;
-  padding: 10px 20px;
-  background-color: #5b7fbf;
-  color: #000;
+  padding: 14px 24px;
+  background: #536B43;
+  color: #fff;
   font-size: 16px;
   font-weight: bold;
   box-sizing: border-box;
 }
 
-.card {
-  width: 50%;
-  max-width: 1000px;
-  height: 470px; 
-  margin: 50px auto;
+.page-wrapper {
+  min-height: calc(100vh - 48px);
   display: flex;
-  border: 1px solid #888;
-  background: #121212;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 80px 20px;
+  background: #F5EBDD;
+  box-sizing: border-box;
+}
+
+.card {
+  width: 100%;
+  max-width: 440px;
+  background: #fff;
+  border: 1px solid #ddd6c9;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.05);
 }
 
 .card-body {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 12px;
-  padding: 20px 40px 24px;
+  gap: 20px;
+  padding: 36px;
 }
 
 h1 {
-  margin: 0 0 2px;
-  font-size: 20px;
-  color: #ffffff;
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: bold;
+  color: #536B43;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
 }
 
 input {
   width: 100%;
-  padding: 8px 10px;
+  padding: 12px 14px;
   font-size: 14px;
-  color: #eee;
-  background: #121212;
-  border: 1px solid #888;
+  color: #333;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 6px;
   box-sizing: border-box;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 input::placeholder {
-  color: #666;
+  color: #999;
+}
+
+input:focus {
+  outline: none;
+  border-color: #6FBF3E;
+  box-shadow: 0 0 0 3px rgba(111, 191, 62, 0.12);
+}
+
+input.invalid {
+  border-color: #c0392b;
+}
+
+input:disabled {
+  background: #f5f5f5;
 }
 
 button {
+  width: 100%;
+  padding: 13px;
   margin-top: 4px;
-  padding: 10px;
   font-size: 15px;
   font-weight: bold;
-  color: #ccc;
-  background: #1f2937;
-  border: 1px solid #5b7fbf;
-  border-radius: 8px;
+  color: #fff;
+  background: #6FBF3E;
+  border: none;
+  border-radius: 6px;
   cursor: pointer;
+  transition: background 0.2s;
+}
+
+button:hover:not(:disabled) {
+  background: #5da82f;
 }
 
 button:disabled {
   opacity: 0.6;
-  cursor: default;
+  cursor: not-allowed;
 }
 
 .error {
   margin: 0;
-  color: #e74c3c;
+  padding: 12px;
+  color: #c0392b;
+  background: #fff3f1;
+  border: 1px solid #e2b3ad;
+  border-radius: 6px;
   font-size: 13px;
-}
-
-input.invalid {
-  border-color: #e74c3c;
 }
 
 .register-hint {
-  margin: 10px 0 0;
+  margin: 0;
+  padding-top: 18px;
+  border-top: 1px solid #eee8dd;
   text-align: center;
   font-size: 13px;
+  line-height: 1.6;
   color: #888;
+}
+
+@media (max-width: 600px) {
+  .page-wrapper {
+    padding: 40px 16px;
+  }
+
+  .card-body {
+    padding: 26px 22px;
+  }
+
+  h1 {
+    font-size: 22px;
+  }
 }
 </style>
