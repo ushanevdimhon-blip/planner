@@ -4,7 +4,8 @@
 """
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.events import ProtocolCreated, TaskAssigned, subscribe, MemberAdded, MemberRemoved, CurationAssigned, RoleChanged
+from app.core.events import (ProtocolCreated, TaskAssigned, subscribe,
+                             MemberAdded, MemberRemoved, CurationAssigned, RoleChanged, TasksMovedToSprint)
 from app.core.ws import emit_after_commit
 from app.modules.notifications import service
 
@@ -16,6 +17,7 @@ TEMPLATES = {
     "member_removed": "Вас исключили из команды «{team_name}»",
     "curator_assigned": "Вас назначили куратором проекта «{project_name}»",
     "role_changed": "Вам изменили роль на «{new_role}» в команде «{team_name}»",
+    "tasks_moved_to_sprint": "Задача «{task_name}» перенесена в спринт «{sprint_name}»",
 }
 
 
@@ -57,3 +59,10 @@ async def on_curator_assigned(db: AsyncSession, e: CurationAssigned) -> None:
 @subscribe(RoleChanged)
 async def on_curator_assigned(db: AsyncSession, e: RoleChanged) -> None:
     await _notify(db, e.user_id, TEMPLATES["role_changed"].format(team_name=e.team_name, new_role=e.new_role))
+
+
+@subscribe(TasksMovedToSprint)
+async def on_tasks_moved_to_sprint(db: AsyncSession, e: TasksMovedToSprint) -> None:
+    for user_id in dict.fromkeys(e.participant_ids):
+        for task_name in dict.fromkeys(e.tasks_names):
+            await _notify(db, user_id, TEMPLATES["tasks_moved_to_sprint"].format(task_name=task_name, sprint_name=e.sprint_name))
