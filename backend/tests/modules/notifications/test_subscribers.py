@@ -1,6 +1,7 @@
 import pytest
 from sqlalchemy import select
 
+from app.core import events
 from app.modules.notifications.models import Notification
 
 pytestmark = pytest.mark.asyncio
@@ -47,3 +48,21 @@ async def test_task_from_protocol_without_assignee_is_ok_and_silent(client_for, 
     r = await c.post(f"{API}/protocols/{pid}/tasks", json={"name": "Без исполнителя"})
     assert r.status_code == 201
     assert await texts_of(db, student) == before
+
+
+async def test_tasks_moved_groups_by_user_and_skips_actor_and_none(db, world):
+    a, b, actor = world.users["student_a1"], world.users["teamlead_a1"], world.users["student_a2"]
+    await events.publish(db, events.TasksMovedToSprint(
+        sprint_id=1, team_id=world.team_a1.id, sprint_name="S",
+        items=((a.id, "x"), (a.id, "y"), (b.id, "z"), (None, "w"), (actor.id, "v")),
+        actor_id=actor.id))
+    assert await texts_of(db, a) == ["В спринт «S» перенесено ваших задач: 2"]
+    assert await texts_of(db, b) == ["Задача «z» перенесена в спринт «S»"]
+    assert await texts_of(db, actor) == []
+
+
+async def test_self_actions_do_not_notify(db, world):
+    u = world.users["student_a1"]
+    await events.publish(db, events.TaskAssigned(task_id=1, task_name="t", assignee_id=u.id, actor_id=u.id))
+    await events.publish(db, events.MemberAdded(team_id=world.team_a1.id, team_name="A1", user_id=u.id, actor_id=u.id))
+    assert await texts_of(db, u) == []
