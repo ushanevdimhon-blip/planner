@@ -39,6 +39,35 @@ const canEnterTeam = computed(
     && ['teamlead', 'student'].includes(verifiedTeamRole.value)
 )
 
+// Бэкенд пока не присылает my_team_id и не отдаёт студенту список его команд.
+// Временно ищем свою команду перебором номеров: чужие команды отвечают 404, находится только своя.
+// Когда бэкенд начнёт отдавать my_team_id в проекте, этот поиск не понадобится.
+async function scanForTeam(p, user, key) {
+  const BATCH = 10
+  const MAX = 200
+
+  for (let from = 1; from <= MAX; from += BATCH) {
+    const ids = Array.from({ length: BATCH }, (_, i) => from + i)
+    const teams = await Promise.all(ids.map((id) => getTeam(id).catch(() => null)))
+
+    for (const team of teams) {
+      if (!team || Number(team.project_id) !== Number(p.id)) continue
+
+      const member = team.members?.find((m) => Number(m.user_id) === Number(user.id))
+      if (!member || !['teamlead', 'student'].includes(member.role)) continue
+
+      try {
+        localStorage.setItem(key, String(team.id))
+      } catch {
+        // Без localStorage просто не запоминаем
+      }
+      return { id: team.id, role: member.role }
+    }
+  }
+
+  return null
+}
+
 // Определение команды текущего пользователя
 async function resolveTeam(p, user, queryTeamId) {
   if (!user?.id) return null
@@ -114,7 +143,8 @@ async function resolveTeam(p, user, queryTeamId) {
     }
   }
 
-  return null
+  // Нигде не нашли: ищем среди команд
+  return scanForTeam(p, user, key)
 }
 
 // Загрузка страницы проекта

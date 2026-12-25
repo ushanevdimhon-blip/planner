@@ -16,8 +16,6 @@ async function getBoard(teamId) {
   return { sprint, tasks }
 }
 
-// Маршруты бэкенда. Настроек доски на бэкенде пока нет (в правах есть kanban:configure,
-// маршрута нет), поэтому набор полей карточки хранится в браузере.
 const real = {
   getBoard,
   getMembers: async (teamId) => (await http.get(`/teams/${teamId}`)).members,

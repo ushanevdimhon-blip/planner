@@ -84,6 +84,15 @@ async function onAccept() {
 
     accepted.value = true
 
+    // Запоминаем команду: страница проекта потом найдёт её без перебора
+    if (result?.team_id && result?.project_id && auth.user?.id) {
+      try {
+        localStorage.setItem(`planner:my-team:${auth.user.id}:${result.project_id}`, String(result.team_id))
+      } catch {
+        // Без localStorage просто не запоминаем
+      }
+    }
+
     // Сразу открываем рабочую область команды
     if (result?.team_id) {
       await router.push(`/teams/${result.team_id}/overview`)
