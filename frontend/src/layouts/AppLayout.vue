@@ -4,6 +4,7 @@ import { useAuthStore } from '@/modules/auth/stores/auth.store'
 import { getMe } from '@/modules/users/api'
 import { USE_MOCK } from '@/core/config'
 import { MOCK_ROLES, getMockUser, setMockRole } from '@/core/mockRole'
+import NotificationBell from '@/modules/notifications/components/NotificationBell.vue'
 import '@/assets/ui.css'
 
 const auth = useAuthStore()
@@ -30,9 +31,10 @@ function onRoleChange() {
       <nav>
         <RouterLink to="/projects">Главная</RouterLink>
         <RouterLink to="/schedule">Расписание</RouterLink>
-        <span class="off" title="Скоро">Уведомления</span>
         <RouterLink to="/profile">Профиль</RouterLink>
       </nav>
+
+      <NotificationBell class="bell" />
 
       <!-- Только на заглушках: переключатель роли для проверки страниц -->
       <label v-if="USE_MOCK" class="role-switch">
@@ -87,14 +89,12 @@ nav a.router-link-active {
   opacity: 1;
   border-bottom-color: var(--c-accent);
 }
-nav .off {
-  padding: 4px 0;
-  opacity: 0.45;
-  cursor: default;
-}
 
-.role-switch {
+.bell {
   margin-left: auto;
+}
+.role-switch {
+  margin-left: 8px;
   font-size: 12px;
 }
 .role-switch select {

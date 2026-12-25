@@ -1,11 +1,13 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { connect, subscribe, unsubscribe, on } from '@/core/ws'
 import { USE_MOCK } from '@/core/config'
+import { useAuthStore } from '@/modules/auth/stores/auth.store'
 import { api } from '../api'
 import { channel } from '../api/mock'
 
 // Доска команды: загрузка, события из комнаты команды, оптимистичное перемещение.
 export function useKanbanSocket(teamId) {
+  const auth = useAuthStore()
   const sprint = ref(null)
   const tasks = ref([])
   const fields = ref(['assignee', 'tags'])
@@ -35,6 +37,13 @@ export function useKanbanSocket(teamId) {
   }
 
   function apply(event) {
+    if (event.type === 'task.moved') {
+      // событие бэкенда: {task, from, to, sprint_id, actor_id}; своё перемещение уже применено на экране
+      if (event.actor_id != null && event.actor_id === auth.user?.id) return
+      const card = event.task
+      upsert({ ...card, status: event.to, assignee_id: card.assignee?.id ?? null, sprint_id: event.sprint_id })
+      return
+    }
     if (event.type === 'task.updated') upsert(event.task)
     else if (event.type === 'task.removed') tasks.value = tasks.value.filter((t) => t.id !== event.task_id)
     else if (event.type === 'sprint.changed') reload()
@@ -76,7 +85,11 @@ export function useKanbanSocket(teamId) {
   let offs = []
   const onMock = ({ data }) => data.teamId === String(teamId) && apply(data)
 
+  // Бэкенд не шлёт событий о спринтах и переносе из бэклога: обновляем доску при возврате на вкладку
+  const onVisible = () => document.visibilityState === 'visible' && reload()
+
   onMounted(async () => {
+    document.addEventListener('visibilitychange', onVisible)
     if (USE_MOCK) channel.addEventListener('message', onMock)
     else {
       // Комната team:{id}; события приходят как {type, data}, общий ws.js отдаёт сюда data
@@ -84,6 +97,7 @@ export function useKanbanSocket(teamId) {
       connect()
       subscribe(room)
       offs = [
+        on('task.moved', (d) => apply({ type: 'task.moved', ...d })),
         on('task.updated', (d) => apply({ type: 'task.updated', task: d.task ?? d })),
         on('task.removed', (d) => apply({ type: 'task.removed', task_id: d.task_id })),
         on('sprint.changed', () => apply({ type: 'sprint.changed' })),
@@ -100,6 +114,7 @@ export function useKanbanSocket(teamId) {
   })
 
   onUnmounted(() => {
+    document.removeEventListener('visibilitychange', onVisible)
     offs.forEach((off) => off())
     channel.removeEventListener('message', onMock)
   })
