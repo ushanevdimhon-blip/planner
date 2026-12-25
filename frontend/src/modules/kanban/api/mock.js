@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { notify } from '@/modules/notifications/api/mock'
 
 // Заглушки. Данные лежат в localStorage, а вкладки общаются через BroadcastChannel,
 // поэтому обновление «в реальном времени» можно проверить в двух вкладках.
@@ -55,12 +56,19 @@ export const getMembers = async () => [
   { user_id: 3, last_name: 'Козлов', first_name: 'Дмитрий', role: 'student' },
 ]
 
-export const createTask = (teamId, data) =>
-  change(teamId, (d) => {
+const MOCK_USER = { 1: 'teamlead', 2: 'student', 3: 'student2' }
+
+export const createTask = async (teamId, data) => {
+  const event = await change(teamId, (d) => {
     const created = { id: Date.now(), ...data, sprint_id: d.sprint.id, status: 'planned' }
     d.tasks.push(created)
     return { type: 'task.updated', task: created }
   })
+  // Как на бэкенде: ответственному приходит уведомление о назначении
+  const user = MOCK_USER[data.assignee_id]
+  if (user) notify(user, `Вас назначили ответственным по задаче: «${data.name}»`)
+  return event
+}
 
 export const moveTask = async (teamId, taskId, status) =>
   (await change(teamId, (d) => {
@@ -69,7 +77,7 @@ export const moveTask = async (teamId, taskId, status) =>
     return { type: 'task.updated', task: found }
   })).task
 
-export const removeFromSprint = (teamId, taskId) =>
+export const removeFromSprint = (teamId, sprintId, taskId) =>
   change(teamId, (d) => {
     Object.assign(d.tasks.find((t) => t.id === taskId), { sprint_id: null, status: 'new' })
     return { type: 'task.removed', task_id: taskId }
@@ -89,12 +97,16 @@ export const createSprint = (teamId, data) =>
     return { type: 'sprint.changed' }
   })
 
-export const closeSprint = (teamId, sprintId, { move_to, next_sprint }) =>
+export const closeSprint = (teamId, sprintId, { move_to }) =>
   change(teamId, (d) => {
     const open = d.tasks.filter((t) => t.sprint_id === sprintId && t.status !== 'done')
     d.sprint = null
     if (move_to === 'next') {
-      start(d, next_sprint)
+      // как на бэкенде: следующий спринт создаётся сам, на 7 дней
+      const from = new Date()
+      const to = new Date(Date.now() + 7 * 86400000)
+      const iso = (x) => x.toISOString().slice(0, 10)
+      start(d, { name: 'Следующий спринт', start_date: iso(from), end_date: iso(to) })
       open.forEach((t) => (t.sprint_id = d.sprint.id))
     } else {
       open.forEach((t) => Object.assign(t, { sprint_id: null, status: 'new' }))

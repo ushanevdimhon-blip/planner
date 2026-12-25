@@ -11,6 +11,9 @@ export const createProject = USE_MOCK ? mock.createProject : (data) => http.post
 export const updateProject = USE_MOCK
   ? mock.updateProject
   : (id, data) => http.patch(`/projects/${id}`, data)
+// Удаление (только Организатор). Маршрутов DELETE на бэкенде пока нет: согласовать с бэкендом.
+export const deleteProject = USE_MOCK ? mock.deleteProject : (id) => http.delete(`/projects/${id}`)
+export const deleteTeam = USE_MOCK ? mock.deleteTeam : (id) => http.delete(`/teams/${id}`)
 export const getProjectTeams = USE_MOCK
   ? mock.getProjectTeams
   : (id) => http.get(`/projects/${id}/teams`)

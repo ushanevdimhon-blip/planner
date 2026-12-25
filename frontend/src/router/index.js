@@ -5,6 +5,7 @@ import projectsRoutes from '@/modules/projects/routes'
 import teamsRoutes from '@/modules/teams/routes'
 import scheduleRoutes from '@/modules/schedule/routes'
 import profileRoutes from '@/modules/profile/routes' // <-- 1. Добавили импорт
+import notificationsRoutes from '@/modules/notifications/routes'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
 
 const router = createRouter({
@@ -16,6 +17,7 @@ const router = createRouter({
         ...teamsRoutes,
         ...scheduleRoutes,
         ...profileRoutes, // <-- 2. Добавили маршруты профиля
+        ...notificationsRoutes,
         { path: '/:pathMatch(.*)*', redirect: '/login' },
     ],
 })

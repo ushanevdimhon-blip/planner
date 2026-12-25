@@ -5,7 +5,7 @@ import { toISODate, addDays } from '@/core/dates'
 import BaseDialog from './BaseDialog.vue'
 import SprintFields from './SprintFields.vue'
 
-defineProps({ sprint: { type: Object, default: null }, canManage: Boolean })
+defineProps({ sprint: { type: Object, default: null }, canManage: Boolean, canCreate: Boolean })
 const emit = defineEmits(['create', 'close'])
 
 const creating = ref(false)
@@ -30,10 +30,8 @@ function submit() {
     </div>
     <h2 v-else>Активного спринта нет</h2>
 
-    <template v-if="canManage">
-      <button v-if="sprint" class="ui-btn ui-btn--secondary" @click="$emit('close')">Закрыть спринт</button>
-      <button v-else class="ui-btn" @click="openCreate">Создать спринт</button>
-    </template>
+    <button v-if="sprint && canManage" class="ui-btn ui-btn--secondary" @click="$emit('close')">Закрыть спринт</button>
+    <button v-else-if="!sprint && canCreate" class="ui-btn" @click="openCreate">Создать спринт</button>
 
     <BaseDialog v-if="creating" title="Новый спринт" @close="creating = false">
       <form @submit.prevent="submit">

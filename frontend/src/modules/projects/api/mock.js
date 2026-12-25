@@ -106,3 +106,19 @@ export async function getProjectTeams(id) {
   if (!visible(role).some((p) => p.id === Number(id))) throw new Error('Проект не найден или нет доступа')
   return teams.filter((t) => t.project_id === Number(id))
 }
+
+// Удаление на заглушках: убираем из массивов в памяти
+export async function deleteProject(id) {
+  await delay(300)
+  const i = projects.findIndex((p) => p.id === Number(id))
+  if (i < 0) throw Object.assign(new Error('Проект не найден'), { status: 404 })
+  projects.splice(i, 1)
+  for (let j = teams.length - 1; j >= 0; j--) if (teams[j].project_id === Number(id)) teams.splice(j, 1)
+}
+
+export async function deleteTeam(id) {
+  await delay(300)
+  const i = teams.findIndex((t) => t.id === Number(id))
+  if (i < 0) throw Object.assign(new Error('Команда не найдена'), { status: 404 })
+  teams.splice(i, 1)
+}

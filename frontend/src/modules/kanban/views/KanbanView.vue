@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
 import { USE_MOCK } from '@/core/config'
-import { getMockRole } from '@/core/mockRole'
+import { getMockRole, getMockUser } from '@/core/mockRole'
 import { api } from '../api'
 import { mockOptions } from '../api/mock'
 import { useKanbanSocket } from '../composables/useKanbanSocket'
@@ -32,8 +32,13 @@ const role = computed(() => {
   return members.value.find((m) => m.user_id === auth.user?.id)?.role
 })
 // Права из docs/permissions.md
-const canMove = computed(() => ['organizer', 'curator', 'teamlead', 'student'].includes(role.value))
+const MOCK_IDS = { teamlead: 1, student: 2, student2: 3 }
+const userId = computed(() => (USE_MOCK ? MOCK_IDS[getMockUser()] ?? null : auth.user?.id ?? null))
+// Двигает Тимлид любую карточку, Студент только свою; Куратор и Организатор доску только смотрят
+const canMoveAny = computed(() => ['teamlead', 'student'].includes(role.value))
+const canMoveCard = (t) => role.value === 'teamlead' || (role.value === 'student' && t.assignee_id === userId.value)
 const canRemove = computed(() => ['organizer', 'curator', 'teamlead'].includes(role.value))
+const canCreateSprint = computed(() => ['teamlead', 'curator', 'organizer'].includes(role.value))
 // task:write — только Тимлид
 const canCreate = computed(() => role.value === 'teamlead')
 const canManage = computed(() => ['curator', 'teamlead'].includes(role.value))
@@ -42,7 +47,7 @@ const byStatus = (status) => tasks.value.filter((t) => t.status === status).sort
 const openTasks = computed(() => tasks.value.filter((t) => t.status !== 'done'))
 
 function assignee(task) {
-  const m = members.value.find((x) => x.user_id === task.assignee_id)
+  const m = task.assignee ?? members.value.find((x) => x.user_id === task.assignee_id)
   return m ? `${m.last_name} ${m.first_name[0]}.` : ''
 }
 
@@ -68,6 +73,7 @@ async function saveSettings(next) {
     <SprintHeader
       :sprint="sprint"
       :can-manage="canManage"
+      :can-create="canCreateSprint"
       @create="(data) => run(() => api.createSprint(teamId, data))"
       @close="dialog = 'close'"
     />
@@ -93,7 +99,7 @@ async function saveSettings(next) {
         :title="col.title"
         :color="col.color"
         :count="byStatus(col.status).length"
-        :disabled="!canMove"
+        :disabled="!canMoveAny"
         @drop="move"
       >
         <KanbanCard
@@ -105,10 +111,10 @@ async function saveSettings(next) {
           :first="i === 0"
           :last="i === COLUMNS.length - 1"
           :busy="pending.has(t.id)"
-          :can-move="canMove"
+          :can-move="canMoveCard(t)"
           :can-remove="canRemove"
           @shift="(step) => move(t.id, COLUMNS[i + step].status)"
-          @remove="run(() => api.removeFromSprint(teamId, t.id))"
+          @remove="run(() => api.removeFromSprint(teamId, sprint.id, t.id))"
         />
       </KanbanColumn>
     </div>
