@@ -32,10 +32,12 @@ class Action(StrEnum):
     SCHEDULE_VIEW = "schedule:view"
     SCHEDULE_MARK_OWN = "schedule:mark_own"
     PROJECT_CREATE = "project:create"
+    PROJECT_DELETE = "project:delete"
     PROJECT_UPDATE = "project:update"
     PROJECT_VIEW = "project:view"
     TEAM_LIST = "team:list"
     TEAM_CREATE = "team:create"
+    TEAM_DELETE = "team:delete"
     TEAM_UPDATE_MEMBERS = "team:update_members"
     TEAM_ASSIGN_ROLE = "team:assign_role"
     INVITE_MANAGE = "invite:manage"
@@ -65,10 +67,12 @@ MATRIX: dict[Action, set[Role]] = {
     Action.SCHEDULE_VIEW: _TEAM | {R.CUSTOMER},
     Action.SCHEDULE_MARK_OWN: _TEAM | {R.CUSTOMER},
     Action.PROJECT_CREATE: {R.ORGANIZER},
+    Action.PROJECT_DELETE: {R.ORGANIZER},
     Action.PROJECT_UPDATE: {R.ORGANIZER},
     Action.PROJECT_VIEW: _TEAM,
     Action.TEAM_LIST: {R.ORGANIZER, R.CURATOR},
     Action.TEAM_CREATE: {R.ORGANIZER},
+    Action.TEAM_DELETE: {R.ORGANIZER},
     Action.TEAM_UPDATE_MEMBERS: {R.ORGANIZER, R.CURATOR},
     Action.TEAM_ASSIGN_ROLE: {R.ORGANIZER, R.CURATOR},
     Action.INVITE_MANAGE: {R.ORGANIZER},
