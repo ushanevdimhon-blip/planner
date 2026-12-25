@@ -45,6 +45,7 @@ class ProtocolCreated:
     team_id: int
     topic: str
     participant_ids: tuple[int, ...]
+    actor_id: int
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,7 @@ class TaskAssigned:
     task_id: int
     task_name: str
     assignee_id: int
+    actor_id: int
     protocol_id: int | None = None
 
 
@@ -60,6 +62,7 @@ class MemberAdded:
     team_id: int
     team_name: str
     user_id: int
+    actor_id: int
 
 
 @dataclass(frozen=True)
@@ -67,6 +70,7 @@ class MemberRemoved:
     team_id: int
     team_name: str
     user_id: int
+    actor_id: int
 
 
 @dataclass(frozen=True)
@@ -75,6 +79,7 @@ class RoleChanged:
     team_name: str
     user_id: int
     new_role: str
+    actor_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -82,3 +87,13 @@ class CurationAssigned:
     project_id: int
     project_name: str
     user_id: int
+    actor_id: int | None = None
+
+
+@dataclass(frozen=True)
+class TasksMovedToSprint:
+    sprint_id: int
+    team_id: int
+    sprint_name: str
+    items: tuple[tuple[int | None, str], ...]   # (assignee_id, task_name)
+    actor_id: int

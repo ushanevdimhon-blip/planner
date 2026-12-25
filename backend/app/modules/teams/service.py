@@ -124,7 +124,7 @@ async def update_team(db: AsyncSession, team_id: int, data: TeamUpdate) -> TeamO
     return _out(team, count)
 
 
-async def add_member(db: AsyncSession, team_id: int, user_id: int) -> MemberOut:
+async def add_member(db: AsyncSession, team_id: int, user_id: int, actor_id: int) -> MemberOut:
     team = await _lock_team(db, team_id)
     user = await db.get(User, user_id, options=[selectinload(User.role)])
     if user is None:
@@ -153,7 +153,7 @@ async def add_member(db: AsyncSession, team_id: int, user_id: int) -> MemberOut:
     except IntegrityError:  # uq_team_members_project_user: параллельное добавление
         raise ConflictError("user is already a member of a team in this project")
     await events.publish(db, MemberAdded(
-        team_id=team_id, team_name=team.name, user_id=user_id))
+        team_id=team_id, team_name=team.name, user_id=user_id, actor_id=actor_id))
     return _member_out(user, "student")
 
 
@@ -169,7 +169,7 @@ async def _open_tasks(db: AsyncSession, team_id: int, user_id: int) -> list[dict
     return [{"id": r.id, "name": r.name} for r in rows]
 
 
-async def remove_member(db: AsyncSession, team_id: int, user_id: int) -> None:
+async def remove_member(db: AsyncSession, team_id: int, user_id: int, actor_id: int) -> None:
     team = await _lock_team(db, team_id)
     is_member = await db.scalar(
         select(func.count()).select_from(TeamMember)
@@ -186,10 +186,10 @@ async def remove_member(db: AsyncSession, team_id: int, user_id: int) -> None:
         delete(TeamMember).where(TeamMember.team_id == team_id, TeamMember.user_id == user_id)
     )
     await events.publish(db, MemberRemoved(
-        team_id=team_id, team_name=team.name, user_id=user_id))
+        team_id=team_id, team_name=team.name, user_id=user_id, actor_id=actor_id))
 
 
-async def set_member_role(db: AsyncSession, team_id: int, user_id: int, role: str) -> MemberOut:
+async def set_member_role(db: AsyncSession, team_id: int, user_id: int, role: str, actor_id: int) -> MemberOut:
     team = await _lock_team(db, team_id)
     row = (await db.execute(
         select(User, TeamMember)
@@ -199,7 +199,11 @@ async def set_member_role(db: AsyncSession, team_id: int, user_id: int, role: st
     if row is None:
         raise NotFoundError("member not found")
     user, member = row
+    old_role = member.role
     member.role = role
     await db.flush()
-    await events.publish(db, RoleChanged(user_id=user_id, team_id=team_id, team_name=team.name, new_role=role))
+    if role != old_role:
+        await events.publish(db, RoleChanged(
+            team_id=team_id, team_name=team.name, user_id=user_id,
+            new_role=role, actor_id=actor_id))
     return _member_out(user, role)

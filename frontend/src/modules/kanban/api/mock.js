@@ -61,6 +61,8 @@ const MOCK_USER = { 1: 'teamlead', 2: 'student', 3: 'student2' }
 
 export const createTask = async (teamId, data) => {
   const event = await change(teamId, (d) => {
+export const createTask = (teamId, data) =>
+  change(teamId, (d) => {
     const created = { id: Date.now(), ...data, sprint_id: d.sprint.id, status: 'planned' }
     d.tasks.push(created)
     return { type: 'task.updated', task: created }

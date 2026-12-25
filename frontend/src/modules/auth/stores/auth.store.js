@@ -11,6 +11,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoggedIn = computed(() => !!token.value)
   const isOrganizer = computed(() => user.value?.role === 'organizer')
 
+const isOrganizer = computed(() => (user.value?.role ?? user.value?.system_role) === 'organizer')
   function setToken(value) {
     token.value = value
     localStorage.setItem(KEY, value)

@@ -45,6 +45,8 @@ class Action(StrEnum):
     TASK_VIEW = "task:view"
     SPRINT_MOVE_TASK = "sprint:move_task"
     SPRINT_CLOSE = "sprint:close"
+    SPRINT_CREATE = "sprint:create"
+    SPRINT_VIEW   = "sprint:view"
     KANBAN_MOVE = "kanban:move_card"
     KANBAN_CONFIGURE = "kanban:configure"
     PROTOCOL_VIEW = "protocol:view"  # чтение списка и карточки
@@ -76,7 +78,9 @@ MATRIX: dict[Action, set[Role]] = {
     Action.TASK_VIEW: _TEAM,
     Action.SPRINT_MOVE_TASK: {R.ORGANIZER, R.CURATOR, R.TEAMLEAD},
     Action.SPRINT_CLOSE: {R.CURATOR, R.TEAMLEAD},
-    Action.KANBAN_MOVE: _TEAM,
+    Action.SPRINT_CREATE: {R.TEAMLEAD, R.CURATOR, R.ORGANIZER},
+    Action.SPRINT_VIEW: _TEAM,
+    Action.KANBAN_MOVE: {R.TEAMLEAD, R.STUDENT},
     Action.KANBAN_CONFIGURE: {R.CURATOR, R.TEAMLEAD},
     Action.PROTOCOL_VIEW: _TEAM,  # все участники команды: Организатор, Куратор, Тимлид, Студент
     Action.PROTOCOL_WRITE: {R.TEAMLEAD},

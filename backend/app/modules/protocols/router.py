@@ -102,11 +102,11 @@ ProtocolByIdReader = Annotated[CurrentContext, Depends(_protocol_by_id_reader_co
 async def create_protocol(
     team_id: int,
     data: ProtocolCreate,
-    _: ProtocolWriter,
+    ctx: ProtocolWriter,
     db: DbSession,
 ):
     """Создать протокол собрания (только Тимлид)."""
-    protocol = await service.create_protocol(db, team_id, data)
+    protocol = await service.create_protocol(db, team_id, data, ctx.user.id)
     await db.commit()
     return ProtocolOut(
         id=protocol.id,
@@ -244,10 +244,10 @@ async def get_protocol(
 async def create_task_from_protocol(
     protocol_id: int,
     data: TaskFromProtocolCreate,
-    _: ProtocolById,
+    ctx: ProtocolById,
     db: DbSession,
 ):
     """Создать задачу из протокола (только Тимлид)."""
-    task = await service.create_task_from_protocol(db, protocol_id, data)
+    task = await service.create_task_from_protocol(db, protocol_id, data, ctx.user.id)
     await db.commit()
     return task

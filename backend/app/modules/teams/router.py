@@ -44,22 +44,22 @@ async def update_team(team_id: int, data: TeamUpdate, _: TeamOrganizer, db: DbSe
 
 
 @router.post("/teams/{team_id}/members", response_model=MemberOut, status_code=status.HTTP_201_CREATED)
-async def add_member(team_id: int, data: MemberAdd, _: MembersEditor, db: DbSession):
-    member = await service.add_member(db, team_id, data.user_id)
+async def add_member(team_id: int, data: MemberAdd, ctx: MembersEditor, db: DbSession):
+    member = await service.add_member(db, team_id, data.user_id, ctx.user.id)
     await db.commit()
     return member
 
 
 @router.delete("/teams/{team_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def remove_member(team_id: int, user_id: int, _: MembersEditor, db: DbSession):
-    await service.remove_member(db, team_id, user_id)
+async def remove_member(team_id: int, user_id: int, ctx: MembersEditor, db: DbSession):
+    await service.remove_member(db, team_id, user_id, ctx.user.id)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.patch("/teams/{team_id}/members/{user_id}/role", response_model=MemberOut)
 async def set_member_role(team_id: int, user_id: int, data: MemberRoleIn,
-                          _: RoleAssigner, db: DbSession):
-    member = await service.set_member_role(db, team_id, user_id, data.role)
+                          ctx: RoleAssigner, db: DbSession):
+    member = await service.set_member_role(db, team_id, user_id, data.role, ctx.user.id)
     await db.commit()
     return member
