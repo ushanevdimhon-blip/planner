@@ -23,6 +23,10 @@ ProjectUpdater = Annotated[
     CurrentContext, Depends(require_in(Action.PROJECT_UPDATE, project_param="project_id"))
 ]
 
+ProjectDeleter = Annotated[
+    CurrentContext, Depends(require_in(Action.PROJECT_DELETE, project_param="project_id"))
+]
+
 
 @router.post("", response_model=ProjectOut, status_code=status.HTTP_201_CREATED)
 async def create_project(
@@ -34,6 +38,13 @@ async def create_project(
     project = await service.create_project(db, user.id, body)
     await db.commit()
     return project
+
+@router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_project(project_id: int, _: ProjectDeleter, db: DbSession):
+    """Удалить проект (только Организатор)."""
+    project = await service.get_project(db, project_id)
+    await db.delete(project)
+    await db.commit()
 
 
 @router.get("", response_model=list[ProjectOut])
