@@ -45,6 +45,27 @@ export default [
     {
         path: '/teams/:id(\\d+)',
         component: () =>
+            import ('@/layouts/AppLayout.vue'),
+        beforeEnter: (to, from, next) => {
+            if (canAccessTeam(to.params.id)) next()
+            else {
+                alert('У вас нет доступа к этой команде!')
+                next('/projects')
+            }
+        },
+        children: [{
+            path: '',
+            name: 'team',
+            component: () =>
+                import ('./views/TeamWorkspaceView.vue'),
+            children: [
+                { path: '', redirect: to => ({ name: 'team-overview', params: { id: to.params.id } }) },
+                { path: 'overview', name: 'team-overview', component: () =>
+                        import ('./views/TeamOverviewView.vue') },
+                { path: 'backlog', name: 'team-backlog', component: () =>
+                        import ('./views/PlaceholderView.vue') },
+                { path: 'kanban', name: 'team-kanban', component: () =>
+                        import ('@/modules/kanban/views/KanbanView.vue') },
             import('@/layouts/AppLayout.vue'),
         children: [
             {

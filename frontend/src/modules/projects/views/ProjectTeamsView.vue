@@ -20,6 +20,10 @@ const isOrganizer = computed(
 
 onMounted(async () => {
   try {
+    const [p, user] = await Promise.all([getProject(id), ensureUser()])
+    project.value = p
+    // Страница только для Организатора и Куратора
+    if (!['organizer', 'curator'].includes(roleInProject(p, user))) {
     const [p, user] = await Promise.all([
       getProject(id),
       ensureUser()
@@ -67,6 +71,9 @@ onMounted(async () => {
   <template v-else>
     <div class="page-head">
       <h1>Команды проекта «{{ project.name }}»</h1>
+      
+      <!-- ЗАМЕНИЛИ КНОПКУ НА ССЫЛКУ -->
+      <RouterLink :to="`/projects/${id}/teams/new`" class="ui-btn">
 
       <RouterLink
         v-if="isOrganizer"
@@ -92,6 +99,11 @@ onMounted(async () => {
           <td>{{ t.members_count }} из {{ t.member_limit }}</td>
 
           <td class="ui-cell-actions">
+            <RouterLink :to="`/teams/${t.id}`" class="ui-btn">Перейти</RouterLink>
+            
+            <!-- ЗАМЕНИЛИ КНОПКУ НА ССЫЛКУ -->
+            <RouterLink :to="`/teams/${t.id}/edit`" class="ui-btn ui-btn--secondary">
+              Изменить
             <RouterLink
               :to="`/teams/${t.id}`"
               class="ui-btn"
@@ -109,6 +121,8 @@ onMounted(async () => {
         </tr>
       </tbody>
     </table>
+    
+    <div v-else class="ui-empty">В этом проекте пока нет команд.</div>
 
     <div v-else class="ui-empty">
       В этом проекте пока нет команд.
