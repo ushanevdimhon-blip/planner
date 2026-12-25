@@ -15,6 +15,7 @@ ProjectOrganizer = Annotated[CurrentContext, Depends(require_in(Action.TEAM_CREA
 TeamOrganizer = Annotated[CurrentContext, Depends(require_in(Action.TEAM_CREATE, team_param="team_id"))]
 ProjectLister = Annotated[CurrentContext, Depends(require_in(Action.TEAM_LIST, project_param="project_id"))]
 TeamViewer = Annotated[CurrentContext, Depends(require_in(Action.PROJECT_VIEW, team_param="team_id"))]
+TeamDeleter = Annotated[CurrentContext, Depends(require_in(Action.TEAM_DELETE, team_param="team_id"))]
 MembersEditor = Annotated[CurrentContext, Depends(require_in(Action.TEAM_UPDATE_MEMBERS, team_param="team_id"))]
 RoleAssigner = Annotated[CurrentContext, Depends(require_in(Action.TEAM_ASSIGN_ROLE, team_param="team_id"))]
 
@@ -34,6 +35,13 @@ async def list_teams(project_id: int, ctx: ProjectLister, db: DbSession):
 @router.get("/teams/{team_id}", response_model=TeamDetailOut)
 async def get_team(team_id: int, ctx: TeamViewer, db: DbSession):
     return await service.get_team(db, ctx.user, team_id)
+
+
+@router.delete("/teams/{team_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_team(team_id: int, ctx: TeamDeleter, db: DbSession):
+    team = await service.get_team(db, ctx.user, team_id)
+    await db.delete(team)
+    await db.commit()
 
 
 @router.patch("/teams/{team_id}", response_model=TeamOut)
