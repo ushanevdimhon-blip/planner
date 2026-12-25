@@ -3,47 +3,72 @@ Seed-скрипт для заполнения локальной БД демо-�
 
 Создаёт реалистичную среду разработки:
 - 5 системных ролей (Администратор, Организатор, Куратор, Студент, Заказчик)
-- 2 организации, 2 проекта, 2 команды
-- 14 пользователей всех ролей (пароль: demo1234)
-- 6 эпиков, 11 задач, 12 подзадач
+- 2 организации, 2 проекта, 3 команды (2 в проекте A, 1 в проекте B)
+- 13 пользователей (admin создаётся отдельно через bootstrap_admin)
+- 6 эпиков, 14 задач, 14 подзадач
 - 3 протокола с участниками
 - 3 спринта (2 активных + 1 закрытый)
+- 4 уведомления для student_a1 (mix new/read)
+- 4 слота расписания для student_a1 на ближайшую неделю
+- 1 действующее приглашение для команды A1
 
 Идемпотентен: повторный запуск не создаёт дубликаты.
 Флаг --reset сначала очищает демо-данные.
 
+Требования:
+- Таблицы должны быть созданы через Alembic: alembic upgrade head
+- Сидер НЕ создаёт таблицы напрямую (иначе Alembic упадёт)
+
 Запуск:
     cd backend
+    alembic upgrade head          # сначала миграции
     python -m scripts.seed_demo
     python -m scripts.seed_demo --reset
 
 Архитектура ролей:
-    - Системные роли (таблица roles): определяют базовые права
-    - Роль в команде (team_members.role): определяет права внутри команды
-    - "Тимлид" — это роль в команде, НЕ системная роль
-    - Тимлиды имеют системную роль "Студент" и роль "teamlead" в команде
+- Системные роли (таблица roles): определяют базовые права
+- Роль в команде (team_members.role): определяет права внутри команды
+- "Тимлид" — это роль в команде, НЕ системная роль
+- Тимлиды имеют системную роль "Студент" и роль "teamlead" в команде
+
+Демо-доступы (пароль: demo-123 для всех, кроме admin):
+- admin: Администратор (пароль из .env, создаётся через bootstrap_admin)
+- organizer_a / organizer_b: Организатор
+- curator_a / curator_b: Куратор
+- teamlead_a1 / teamlead_a2: Тимлид (системная роль Студент, в команде teamlead)
+- student_a1 / student_a2 / student_a3: Студент (команда А1)
+- student_b1 / student_b2: Студент (команда B1, проект B)
+- customer_a / customer_b: Заказчик
 """
 
 import argparse
 import asyncio
 import logging
+import secrets
 from datetime import date, datetime, timedelta
 
-from passlib.context import CryptContext
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.db import engine, Base
+# Регистрация всех моделей (иначе Base.metadata пустой)
+import app.core.models_registry  # noqa: F401
 
+from app.core.db import engine, Base
+from app.core.security import hash_password
+
+# Импорт моделей
 from app.modules.users.models import User, Role, Organization
 from app.modules.projects.models import Project
 from app.modules.teams.models import Team, TeamMember
 from app.modules.protocols.models import Protocol, ProtocolParticipant
 from app.modules.tasks.models import Epic, Task, Subtask, TaskStatus, TaskPriority
 from app.modules.sprints.models import Sprint, SprintStatus
-from app.modules.notifications.models import Notification
+from app.modules.notifications.models import Notification, NotificationStatus
 from app.modules.schedule.models import Schedule
 from app.modules.invitations.models import Invitation
+
+# Отключаем SQL-логирование (иначе сидер выводит сотни запросов)
+engine.echo = False
 
 # Создаём фабрику async-сессий
 async_session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
@@ -54,8 +79,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger("seed_demo")
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
 DEMO_PASSWORD = "demo-123"  # 8 символов — минимум по валидации
 
 
@@ -64,7 +87,6 @@ DEMO_PASSWORD = "demo-123"  # 8 символов — минимум по вал�
 # ─────────────────────────────────────────────────────────────
 
 async def get_or_create_role(db: AsyncSession, role_name: str, description: str | None = None) -> Role:
-    """Находит роль по имени, создаёт если нет."""
     role = await db.scalar(select(Role).where(Role.name == role_name))
     if role is None:
         role = Role(name=role_name, description=description or f"Роль: {role_name}")
@@ -101,13 +123,12 @@ async def get_or_create_user(
     middle_name: str | None = None,
     organization_id: int | None = None,
 ) -> User:
-    """Создаёт пользователя, если ещё нет (по login)."""
     user = await db.scalar(select(User).where(User.login == login))
     if user is None:
         user = User(
             login=login,
             email=email,
-            hashed_password=pwd_context.hash(password),
+            hashed_password=hash_password(password),
             role_id=role.id,
             first_name=first_name,
             last_name=last_name,
@@ -173,10 +194,6 @@ async def add_member(
     project_id: int,
     role: str,
 ) -> TeamMember:
-    """Добавляет участника в команду (идемпотентно).
-    
-    role — строка: 'teamlead', 'student' и т.д. (роль внутри команды)
-    """
     existing = await db.scalar(
         select(TeamMember).where(
             TeamMember.team_id == team_id,
@@ -225,12 +242,10 @@ async def get_or_create_task(
     deadline: datetime | None = None,
     start_date: date | None = None,
 ) -> Task:
-    """Создаёт задачу. Учитывает CHECK ck_tasks_new_without_sprint."""
     task = await db.scalar(
         select(Task).where(Task.team_id == team_id, Task.name == name)
     )
     if task is None:
-        # CHECK: если status=NEW, то sprint_id должен быть NULL
         if status == TaskStatus.NEW and sprint_id is not None:
             raise ValueError(f"Task {name} has status NEW but sprint_id is set")
         task = Task(
@@ -334,21 +349,113 @@ async def get_or_create_sprint(
     return sprint
 
 
+async def get_or_create_notification(
+    db: AsyncSession,
+    user_id: int,
+    text: str,
+    status: NotificationStatus = NotificationStatus.NEW,
+    created_at: datetime | None = None,
+) -> Notification:
+    """Создаёт уведомление (идемпотентно по тексту)."""
+    notif = await db.scalar(
+        select(Notification).where(
+            Notification.user_id == user_id,
+            Notification.text == text,
+        )
+    )
+    if notif is None:
+        notif = Notification(
+            user_id=user_id,
+            text=text,
+            status=status,
+            created_at=created_at or datetime.utcnow(),
+        )
+        db.add(notif)
+        await db.flush()
+    return notif
+
+
+async def get_or_create_schedule(
+    db: AsyncSession,
+    user_id: int,
+    start_time: datetime,
+) -> Schedule:
+    """Создаёт слот расписания (start_time кратно часу, duration=1h)."""
+    slot = await db.scalar(
+        select(Schedule).where(
+            Schedule.user_id == user_id,
+            Schedule.start_time == start_time,
+        )
+    )
+    if slot is None:
+        slot = Schedule(
+            user_id=user_id,
+            start_time=start_time,
+            end_time=start_time + timedelta(hours=1),
+        )
+        db.add(slot)
+        await db.flush()
+    return slot
+
+
+async def get_or_create_invitation(
+    db: AsyncSession,
+    team_id: int,
+    token: str | None = None,
+    expires_days: int = 7,
+) -> Invitation:
+    """Создаёт приглашение в команду. Если есть действующее — возвращает его."""
+    # Ищем действующее (не отозванное, не просроченное)
+    now = datetime.utcnow()
+    inv = await db.scalar(
+        select(Invitation).where(
+            Invitation.team_id == team_id,
+            Invitation.revoked_at.is_(None),
+            Invitation.expires_at > now,
+        )
+    )
+    if inv is None:
+        # Отзываем старое (если есть), чтобы уникальный индекс позволил вставить новое
+        old = await db.scalar(
+            select(Invitation).where(
+                Invitation.team_id == team_id,
+                Invitation.revoked_at.is_(None),
+            )
+        )
+        if old is not None:
+            old.revoked_at = now
+            await db.flush()
+        
+        created_at = now
+        inv = Invitation(
+            team_id=team_id,
+            token=token or secrets.token_hex(32),
+            created_at=created_at,
+            expires_at=created_at + timedelta(days=expires_days),
+            revoked_at=None,
+        )
+        db.add(inv)
+        await db.flush()
+        logger.info("Создано приглашение для команды %d (token=%s...)", team_id, inv.token[:8])
+    return inv
+
+
 # ─────────────────────────────────────────────────────────────
 # Очистка демо-данных (--reset)
 # ─────────────────────────────────────────────────────────────
 
 async def reset_demo_data(db: AsyncSession) -> None:
-    """Удаляет все демо-данные (кроме ролей и администратора)."""
     logger.info("Очистка демо-данных...")
     
     # Сбрасываем FK у admin перед удалением организаций
-    # (admin остаётся, и у него может быть organization_id)
     await db.execute(
         update(User).where(User.login == "admin").values(organization_id=None)
     )
     
     # Порядок удаления: от зависимых к независимым
+    await db.execute(delete(Notification))
+    await db.execute(delete(Schedule))
+    await db.execute(delete(Invitation))
     await db.execute(delete(Subtask))
     await db.execute(delete(Task))
     await db.execute(delete(Epic))
@@ -369,10 +476,9 @@ async def reset_demo_data(db: AsyncSession) -> None:
 # ─────────────────────────────────────────────────────────────
 
 async def seed() -> None:
-    """Создаёт все демо-данные."""
     async with async_session_maker() as db:
         # ═══════════════════════════════════════════════════════
-        # 1. Роли (системные, без Тимлида!)
+        # 1. Роли
         # ═══════════════════════════════════════════════════════
         logger.info("=== Шаг 1: Роли ===")
         role_admin = await get_or_create_role(db, "Администратор", "Заводит Организаторов, Кураторов и Заказчиков")
@@ -399,11 +505,10 @@ async def seed() -> None:
         )
 
         # ═══════════════════════════════════════════════════════
-        # 3. Пользователи
+        # 3. Пользователи (все с organization_id)
         # ═══════════════════════════════════════════════════════
         logger.info("=== Шаг 3: Пользователи ===")
         
-        # Организаторы
         organizer_a = await get_or_create_user(
             db, "organizer_a", "organizer.a@example.com", DEMO_PASSWORD,
             role_organizer, "Анна", "Организаторова", "Ивановна",
@@ -415,49 +520,58 @@ async def seed() -> None:
             organization_id=org_b.id,
         )
         
-        # Кураторы
         curator_a = await get_or_create_user(
             db, "curator_a", "curator.a@example.com", DEMO_PASSWORD,
             role_curator, "Вера", "Кураторова", "Петровна",
+            organization_id=org_a.id,
         )
         curator_b = await get_or_create_user(
             db, "curator_b", "curator.b@example.com", DEMO_PASSWORD,
             role_curator, "Григорий", "Кураторов",
+            organization_id=org_b.id,
         )
         
-        # Тимлиды — СИСТЕМНАЯ РОЛЬ "Студент", в команде будут "teamlead"
+        # Тимлиды — системная роль Студент, в команде teamlead
         teamlead_a1 = await get_or_create_user(
             db, "teamlead_a1", "teamlead.a1@example.com", DEMO_PASSWORD,
             role_student, "Дмитрий", "Тимлидов", "Сергеевич",
+            organization_id=org_a.id,
         )
         teamlead_a2 = await get_or_create_user(
             db, "teamlead_a2", "teamlead.a2@example.com", DEMO_PASSWORD,
             role_student, "Елена", "Тимлидова", "Алексеевна",
+            organization_id=org_a.id,
         )
         
-        # Студенты
+        # Студенты команды А1 (проект A)
         student_a1 = await get_or_create_user(
             db, "student_a1", "student.a1@example.com", DEMO_PASSWORD,
             role_student, "Жанна", "Студентова", "Викторовна",
+            organization_id=org_a.id,
         )
         student_a2 = await get_or_create_user(
             db, "student_a2", "student.a2@example.com", DEMO_PASSWORD,
             role_student, "Захар", "Студентов", "Максимович",
+            organization_id=org_a.id,
         )
         student_a3 = await get_or_create_user(
             db, "student_a3", "student.a3@example.com", DEMO_PASSWORD,
             role_student, "Ирина", "Студентова",
+            organization_id=org_a.id,
         )
+        
+        # Студенты команды B1 (проект B)
         student_b1 = await get_or_create_user(
             db, "student_b1", "student.b1@example.com", DEMO_PASSWORD,
             role_student, "Кирилл", "Студентов", "Андреевич",
+            organization_id=org_b.id,
         )
         student_b2 = await get_or_create_user(
             db, "student_b2", "student.b2@example.com", DEMO_PASSWORD,
             role_student, "Лилия", "Студентова", "Дмитриевна",
+            organization_id=org_b.id,
         )
         
-        # Заказчики
         customer_a = await get_or_create_user(
             db, "customer_a", "customer.a@example.com", DEMO_PASSWORD,
             role_customer, "Михаил", "Заказчиков", "Николаевич",
@@ -496,28 +610,28 @@ async def seed() -> None:
         )
 
         # ═══════════════════════════════════════════════════════
-        # 5. Команды
+        # 5. Команды (2 в проекте A, 1 в проекте B)
         # ═══════════════════════════════════════════════════════
         logger.info("=== Шаг 5: Команды ===")
         team_a1 = await get_or_create_team(db, "Команда А1", project_a.id, member_limit=8)
         team_a2 = await get_or_create_team(db, "Команда А2", project_a.id, member_limit=8)
+        team_b1 = await get_or_create_team(db, "Команда B1", project_b.id, member_limit=8)
 
         # Состав команд
-        # Тимлиды имеют роль 'teamlead' в команде (не системную!)
         await add_member(db, team_a1.id, teamlead_a1.id, project_a.id, "teamlead")
         await add_member(db, team_a1.id, student_a1.id, project_a.id, "student")
         await add_member(db, team_a1.id, student_a2.id, project_a.id, "student")
         await add_member(db, team_a1.id, student_a3.id, project_a.id, "student")
 
         await add_member(db, team_a2.id, teamlead_a2.id, project_a.id, "teamlead")
-        await add_member(db, team_a2.id, student_b1.id, project_a.id, "student")
-        await add_member(db, team_a2.id, student_b2.id, project_a.id, "student")
+
+        await add_member(db, team_b1.id, student_b1.id, project_b.id, "student")
+        await add_member(db, team_b1.id, student_b2.id, project_b.id, "student")
 
         # ═══════════════════════════════════════════════════════
         # 6. Спринты
         # ═══════════════════════════════════════════════════════
         logger.info("=== Шаг 6: Спринты ===")
-        # Активный спринт для team_a1
         sprint_a1_active = await get_or_create_sprint(
             db, team_a1.id,
             name="Sprint 1 — MVP",
@@ -526,7 +640,6 @@ async def seed() -> None:
             status=SprintStatus.ACTIVE,
             description="Первый спринт: базовый функционал",
         )
-        # Закрытый спринт для team_a1
         sprint_a1_closed = await get_or_create_sprint(
             db, team_a1.id,
             name="Sprint 0 — Подготовка",
@@ -535,7 +648,6 @@ async def seed() -> None:
             status=SprintStatus.CLOSED,
             description="Подготовительный спринт",
         )
-        # Активный спринт для team_a2
         sprint_a2_active = await get_or_create_sprint(
             db, team_a2.id,
             name="Sprint 1 — Прототип",
@@ -549,11 +661,9 @@ async def seed() -> None:
         # 7. Эпики
         # ═══════════════════════════════════════════════════════
         logger.info("=== Шаг 7: Эпики ===")
-        # Команда А1
         epic_a1_backend = await get_or_create_epic(db, team_a1.id, "Backend API")
         epic_a1_frontend = await get_or_create_epic(db, team_a1.id, "Frontend SPA")
         epic_a1_infra = await get_or_create_epic(db, team_a1.id, "Инфраструктура")
-        # Команда А2
         epic_a2_core = await get_or_create_epic(db, team_a2.id, "Ядро системы")
         epic_a2_ui = await get_or_create_epic(db, team_a2.id, "Интерфейс пользователя")
         epic_a2_reports = await get_or_create_epic(db, team_a2.id, "Отчёты и аналитика")
@@ -587,17 +697,16 @@ async def seed() -> None:
             current_issues="Знакомство команды, обсуждение архитектуры",
             conclusions="Выбран стек: FastAPI + Vue 3",
             decisions="Первый спринт длится 14 дней",
-            participant_ids=[teamlead_a2.id, student_b1.id, student_b2.id],
+            participant_ids=[teamlead_a2.id],
         )
 
         # ═══════════════════════════════════════════════════════
-        # 9. Задачи
+        # 9. Задачи (14 задач)
         # ═══════════════════════════════════════════════════════
         logger.info("=== Шаг 9: Задачи ===")
+        tomorrow = today + timedelta(days=1)
         
-        # ─── Команда А1: задачи в спринте (PLANNED) ───
-        # CHECK ck_tasks_new_without_sprint: NEW не может быть в спринте
-        # Поэтому задачи в спринте имеют статус PLANNED или IN_PROGRESS
+        # ─── Команда А1: задачи в спринте (разные статусы для канбана) ───
         task_a1_1 = await get_or_create_task(
             db, team_a1.id, epic_a1_backend.id,
             name="Реализовать аутентификацию",
@@ -606,10 +715,10 @@ async def seed() -> None:
             status=TaskStatus.PLANNED,
             priority=TaskPriority.HIGH,
             description="JWT-токены, регистрация, вход",
-            tags="backend,auth,critical",
+            tags="backend,auth,critical,из протокола",
             sprint_id=sprint_a1_active.id,
             protocol_id=protocol_a1_1.id,
-            deadline=datetime.combine(today + timedelta(days=5), datetime.min.time()),
+            deadline=datetime.combine(tomorrow, datetime.min.time()),  # дедлайн завтра
         )
         task_a1_2 = await get_or_create_task(
             db, team_a1.id, epic_a1_backend.id,
@@ -619,7 +728,7 @@ async def seed() -> None:
             status=TaskStatus.IN_PROGRESS,
             priority=TaskPriority.MEDIUM,
             description="Создание, чтение, обновление, удаление пользователей",
-            tags="backend,users",
+            tags="backend,users,из протокола",
             sprint_id=sprint_a1_active.id,
             protocol_id=protocol_a1_1.id,
         )
@@ -628,12 +737,24 @@ async def seed() -> None:
             name="Страница входа",
             assignee_id=student_a3.id,
             assigner_id=teamlead_a1.id,
-            status=TaskStatus.PLANNED,
+            status=TaskStatus.IN_REVIEW,  # На проверке
             priority=TaskPriority.MEDIUM,
             description="Форма логина с валидацией",
-            tags="frontend,auth",
+            tags="frontend,auth,из протокола",
             sprint_id=sprint_a1_active.id,
             protocol_id=protocol_a1_1.id,
+        )
+        task_a1_8 = await get_or_create_task(
+            db, team_a1.id, epic_a1_infra.id,
+            name="Настройка CI/CD пайплайна",
+            assignee_id=student_a1.id,
+            assigner_id=teamlead_a1.id,
+            status=TaskStatus.DONE,  # Готово
+            priority=TaskPriority.LOW,
+            description="GitHub Actions для тестов и деплоя",
+            tags="devops,из протокола",
+            sprint_id=sprint_a1_active.id,
+            protocol_id=protocol_a1_2.id,
         )
         
         # ─── Команда А1: задачи в бэклоге (NEW, sprint_id=None) ───
@@ -649,27 +770,15 @@ async def seed() -> None:
         )
         task_a1_5 = await get_or_create_task(
             db, team_a1.id, epic_a1_infra.id,
-            name="Настроить CI/CD",
-            assignee_id=student_a2.id,
-            assigner_id=teamlead_a1.id,
-            status=TaskStatus.NEW,
-            priority=TaskPriority.LOW,
-            description="GitHub Actions для тестов и деплоя",
-            tags="devops",
-        )
-        task_a1_6 = await get_or_create_task(
-            db, team_a1.id, epic_a1_infra.id,
             name="Docker-compose для разработки",
-            assignee_id=student_a3.id,
+            assignee_id=student_a2.id,
             assigner_id=teamlead_a1.id,
             status=TaskStatus.NEW,
             priority=TaskPriority.MEDIUM,
             description="Контейнеризация БД и бэкенда",
             tags="devops,docker",
         )
-        
-        # ─── Команда А1: закрытая задача в спринте (DONE) ───
-        task_a1_7 = await get_or_create_task(
+        task_a1_6 = await get_or_create_task(
             db, team_a1.id, epic_a1_infra.id,
             name="Инициализация проекта",
             assignee_id=teamlead_a1.id,
@@ -685,24 +794,48 @@ async def seed() -> None:
         task_a2_1 = await get_or_create_task(
             db, team_a2.id, epic_a2_core.id,
             name="Модели данных",
-            assignee_id=student_b1.id,
+            assignee_id=teamlead_a2.id,
             assigner_id=teamlead_a2.id,
             status=TaskStatus.PLANNED,
             priority=TaskPriority.HIGH,
             description="Спроектировать схему БД",
-            tags="backend,database",
+            tags="backend,database,из протокола",
             sprint_id=sprint_a2_active.id,
             protocol_id=protocol_a2_1.id,
         )
         task_a2_2 = await get_or_create_task(
             db, team_a2.id, epic_a2_ui.id,
             name="Макеты интерфейса",
-            assignee_id=student_b2.id,
+            assignee_id=teamlead_a2.id,
             assigner_id=teamlead_a2.id,
             status=TaskStatus.IN_PROGRESS,
             priority=TaskPriority.MEDIUM,
             description="Figma-макеты основных экранов",
-            tags="design,ui",
+            tags="design,ui,из протокола",
+            sprint_id=sprint_a2_active.id,
+            protocol_id=protocol_a2_1.id,
+        )
+        task_a2_5 = await get_or_create_task(
+            db, team_a2.id, epic_a2_core.id,
+            name="Настройка окружения разработки",
+            assignee_id=teamlead_a2.id,
+            assigner_id=teamlead_a2.id,
+            status=TaskStatus.IN_REVIEW,  # На проверке
+            priority=TaskPriority.MEDIUM,
+            description="VS Code settings, линтеры, pre-commit",
+            tags="devops,из протокола",
+            sprint_id=sprint_a2_active.id,
+            protocol_id=protocol_a2_1.id,
+        )
+        task_a2_6 = await get_or_create_task(
+            db, team_a2.id, epic_a2_ui.id,
+            name="Базовая структура Vue-проекта",
+            assignee_id=teamlead_a2.id,
+            assigner_id=teamlead_a2.id,
+            status=TaskStatus.DONE,  # Готово
+            priority=TaskPriority.HIGH,
+            description="Vite + Vue 3 + TypeScript + Pinia",
+            tags="frontend,из протокола",
             sprint_id=sprint_a2_active.id,
             protocol_id=protocol_a2_1.id,
         )
@@ -711,7 +844,7 @@ async def seed() -> None:
         task_a2_3 = await get_or_create_task(
             db, team_a2.id, epic_a2_reports.id,
             name="Экспорт в PDF",
-            assignee_id=student_b1.id,
+            assignee_id=teamlead_a2.id,
             assigner_id=teamlead_a2.id,
             status=TaskStatus.NEW,
             priority=TaskPriority.LOW,
@@ -721,7 +854,7 @@ async def seed() -> None:
         task_a2_4 = await get_or_create_task(
             db, team_a2.id, epic_a2_core.id,
             name="Система ролей",
-            assignee_id=student_b2.id,
+            assignee_id=teamlead_a2.id,
             assigner_id=teamlead_a2.id,
             status=TaskStatus.NEW,
             priority=TaskPriority.HIGH,
@@ -730,7 +863,7 @@ async def seed() -> None:
         )
 
         # ═══════════════════════════════════════════════════════
-        # 10. Подзадачи
+        # 10. Подзадачи (14 штук)
         # ═══════════════════════════════════════════════════════
         logger.info("=== Шаг 10: Подзадачи ===")
         await get_or_create_subtask(db, task_a1_1.id, "Схема User", is_done=True)
@@ -752,36 +885,89 @@ async def seed() -> None:
         await get_or_create_subtask(db, task_a2_1.id, "Миграции Alembic")
 
         # ═══════════════════════════════════════════════════════
-        # 11. Финальный коммит
+        # 11. Уведомления (4 для student_a1)
+        # ═══════════════════════════════════════════════════════
+        logger.info("=== Шаг 11: Уведомления ===")
+        now = datetime.utcnow()
+        await get_or_create_notification(
+            db, student_a1.id,
+            text=f"Вы назначены исполнителем задачи '{task_a1_1.name}'",
+            status=NotificationStatus.NEW,
+            created_at=now - timedelta(hours=2),
+        )
+        await get_or_create_notification(
+            db, student_a1.id,
+            text=f"Задача '{task_a1_2.name}' изменена Тимлидовым Д.С.",
+            status=NotificationStatus.READ,
+            created_at=now - timedelta(days=1),
+        )
+        await get_or_create_notification(
+            db, student_a1.id,
+            text=f"Новый протокол: '{protocol_a1_1.topic}'",
+            status=NotificationStatus.NEW,
+            created_at=now - timedelta(days=2),
+        )
+        await get_or_create_notification(
+            db, student_a1.id,
+            text=f"Спринт '{sprint_a1_active.name}' создан",
+            status=NotificationStatus.READ,
+            created_at=now - timedelta(days=3),
+        )
+
+        # ═══════════════════════════════════════════════════════
+        # 12. Слоты расписания (4 для student_a1 на ближайшую неделю)
+        # ═══════════════════════════════════════════════════════
+        logger.info("=== Шаг 12: Слоты расписания ===")
+        # CHECK: минуты = 0, длительность = 1 час
+        schedule_slots = [
+            datetime.combine(tomorrow, datetime.min.time().replace(hour=10)),   # завтра 10:00
+            datetime.combine(tomorrow, datetime.min.time().replace(hour=14)),   # завтра 14:00
+            datetime.combine(tomorrow + timedelta(days=1), datetime.min.time().replace(hour=11)),  # послезавтра 11:00
+            datetime.combine(tomorrow + timedelta(days=2), datetime.min.time().replace(hour=16)),  # через 3 дня 16:00
+        ]
+        for slot_start in schedule_slots:
+            await get_or_create_schedule(db, student_a1.id, slot_start)
+            logger.info("Слот расписания: %s - %s", slot_start, slot_start + timedelta(hours=1))
+
+        # ═══════════════════════════════════════════════════════
+        # 13. Приглашение для команды A1
+        # ═══════════════════════════════════════════════════════
+        logger.info("=== Шаг 13: Приглашение ===")
+        invitation = await get_or_create_invitation(db, team_a1.id, expires_days=7)
+        
+        # ═══════════════════════════════════════════════════════
+        # 14. Финальный коммит
         # ═══════════════════════════════════════════════════════
         await db.commit()
         logger.info("=== Все демо-данные успешно созданы ===")
 
     # Вывод таблицы доступов
-    print("\n" + "=" * 70)
-    print("ДЕМО-ДОСТУПЫ (пароль для всех: demo1234, кроме admin)")
-    print("=" * 70)
-    print(f"{'Логин':<20} {'Роль (системная)':<20} {'Роль в команде':<15} {'Email':<35}")
+    print("\n" + "=" * 100)
+    print("ДЕМО-ДОСТУПЫ (пароль для всех: demo-123, кроме admin)")
+    print("=" * 100)
+    print(f"{'Логин':<20} {'Системная роль':<15} {'Роль в команде':<20} {'Проект':<20} {'Email':<35}")
     print("-" * 100)
     users_info = [
-        ("admin", "Администратор", "—", "admin@example.com", "admin123"),
-        ("organizer_a", "Организатор", "—", "organizer.a@example.com", DEMO_PASSWORD),
-        ("organizer_b", "Организатор", "—", "organizer.b@example.com", DEMO_PASSWORD),
-        ("curator_a", "Куратор", "—", "curator.a@example.com", DEMO_PASSWORD),
-        ("curator_b", "Куратор", "—", "curator.b@example.com", DEMO_PASSWORD),
-        ("teamlead_a1", "Студент", "teamlead (А1)", "teamlead.a1@example.com", DEMO_PASSWORD),
-        ("teamlead_a2", "Студент", "teamlead (А2)", "teamlead.a2@example.com", DEMO_PASSWORD),
-        ("student_a1", "Студент", "student (А1)", "student.a1@example.com", DEMO_PASSWORD),
-        ("student_a2", "Студент", "student (А1)", "student.a2@example.com", DEMO_PASSWORD),
-        ("student_a3", "Студент", "student (А1)", "student.a3@example.com", DEMO_PASSWORD),
-        ("student_b1", "Студент", "student (А2)", "student.b1@example.com", DEMO_PASSWORD),
-        ("student_b2", "Студент", "student (А2)", "student.b2@example.com", DEMO_PASSWORD),
-        ("customer_a", "Заказчик", "—", "customer.a@example.com", DEMO_PASSWORD),
-        ("customer_b", "Заказчик", "—", "customer.b@example.com", DEMO_PASSWORD),
+        ("admin", "Администратор", "—", "—", "admin@example.com"),
+        ("organizer_a", "Организатор", "—", "Планировщик ПП", "organizer.a@example.com"),
+        ("organizer_b", "Организатор", "—", "Система учёта", "organizer.b@example.com"),
+        ("curator_a", "Куратор", "—", "Планировщик ПП", "curator.a@example.com"),
+        ("curator_b", "Куратор", "—", "Система учёта", "curator.b@example.com"),
+        ("teamlead_a1", "Студент", "teamlead (А1)", "Планировщик ПП", "teamlead.a1@example.com"),
+        ("teamlead_a2", "Студент", "teamlead (А2)", "Планировщик ПП", "teamlead.a2@example.com"),
+        ("student_a1", "Студент", "student (А1)", "Планировщик ПП", "student.a1@example.com"),
+        ("student_a2", "Студент", "student (А1)", "Планировщик ПП", "student.a2@example.com"),
+        ("student_a3", "Студент", "student (А1)", "Планировщик ПП", "student.a3@example.com"),
+        ("student_b1", "Студент", "student (B1)", "Система учёта", "student.b1@example.com"),
+        ("student_b2", "Студент", "student (B1)", "Система учёта", "student.b2@example.com"),
+        ("customer_a", "Заказчик", "—", "Планировщик ПП", "customer.a@example.com"),
+        ("customer_b", "Заказчик", "—", "Система учёта", "customer.b@example.com"),
     ]
-    for login, sys_role, team_role, email, password in users_info:
-        print(f"{login:<20} {sys_role:<20} {team_role:<15} {email:<35}")
+    for login, sys_role, team_role, project, email in users_info:
+        print(f"{login:<20} {sys_role:<15} {team_role:<20} {project:<20} {email:<35}")
     print("=" * 100)
+    print(f"Приглашение для команды A1: {invitation.token}")
+    print(f"Срок действия: до {invitation.expires_at.strftime('%Y-%m-%d %H:%M')}")
     print("Примечание: admin создаётся через bootstrap_admin.py (пароль из .env)")
     print("=" * 100 + "\n")
 
@@ -800,13 +986,14 @@ def main() -> None:
     args = parser.parse_args()
 
     async def run():
-        # Создаём таблицы, если их нет (на случай пустой БД)
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
+        # Таблицы должны быть созданы через Alembic: alembic upgrade head
+        # Сидер НЕ создаёт таблицы напрямую (иначе Alembic упадёт с "relation already exists")
         if args.reset:
             async with async_session_maker() as db:
                 await reset_demo_data(db)
         await seed()
+        # Освобождаем соединения (иначе на Windows с asyncpg возможны предупреждения)
+        await engine.dispose()
 
     asyncio.run(run())
 
