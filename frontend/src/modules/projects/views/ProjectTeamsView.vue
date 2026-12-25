@@ -1,7 +1,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { getProject, getProjectTeams } from '@/modules/projects/api'
+import { getProject, getProjectTeams, deleteTeam } from '@/modules/projects/api'
+import DeleteWithConfirm from '@/components/DeleteWithConfirm.vue'
 import { ensureUser, roleInProject } from '@/core/roles'
 
 const route = useRoute()
@@ -105,6 +106,14 @@ onMounted(async () => {
             >
               {{ isOrganizer ? 'Изменить' : 'Изменить состав' }}
             </RouterLink>
+
+            <DeleteWithConfirm
+              v-if="isOrganizer"
+              title="Удалить команду?"
+              :message="`Команда «${t.name}» будет удалена вместе с её участниками, задачами, спринтами и протоколами.`"
+              :action="() => deleteTeam(t.id)"
+              @deleted="teams = teams.filter((x) => x.id !== t.id)"
+            />
           </td>
         </tr>
       </tbody>
